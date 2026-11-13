@@ -117,11 +117,12 @@ ccs doctor --lite             # fix every FAIL before going further
 Builds the native addons and `nmux` on your machine; needs git, Node 24 (the exact version in `package.json`
 `engines`), npm, make, a C compiler and cargo:
 
-```sh
-git clone git@github.com:kaiwang13/ccs.git ~/src/ccs
-cd ~/src/ccs
-CCS_REPO="$PWD" sh install.sh
-```
+* [ ] 
+  ```sh
+  git clone git@github.com:kaiwang13/ccs.git ~/src/ccs
+  cd ~/src/ccs
+  CCS_REPO="$PWD" sh install.sh
+  ```
 
 Setting `CCS_REPO` is what selects the source build; the layout and the wrapper are the same.
 
@@ -234,20 +235,20 @@ picker of your sessions.
 
 ## Commands
 
-| Command | What it does |
-|---|---|
-| `ccs` | Session picker on a TTY (↑↓ move, ⏎ attach, `n` new, `s` stop, `q` quit); `ccs ls` otherwise |
-| `ccs new [NAME] [--cwd DIR] [--no-attach] [--agent claude\|codex] [--resume ID] [-- --model opus]` | Create a session and attach. `--agent` defaults to `claude` (or `config.defaultAgent`) |
-| `ccs a\|attach [NAME] [--shrink] [--allow-setup]` | Attach; starts a stopped session first |
-| `ccs ls [--json]` | List sessions — a `TYPE` column shows `claude` or `codex` |
-| `ccs clients [NAME] [--json]` | The terminals attached to a session: id, terminal, size, how long attached, last typed. Without NAME: the session you are inside, or every running one |
-| `ccs kick [NAME] CLIENT…\|--others` | Detach those terminals (or, with `--others`, every one but yours). The session keeps running; a kicked terminal does not reconnect |
-| `ccs stop NAME\|--all` | Stop cleanly — `/exit` when idle, then SIGTERM. `claude` is never force-killed |
-| `ccs restart NAME` | Stop and start again with `--resume`; clears `FAILED`/`BLOCKED`/`EXITED` |
-| `ccs rm NAME` | Remove a stopped session. **Claude's transcript is kept** |
-| `ccs search PATTERN [NAME…] [--since T] [--until T] [-i] [--json]` | Every line any session printed that matches, ended sessions too: name, time, line number |
-| `ccs view NAME [--at T\|--row N\|--grep RE] [--times]` | A session's whole history in `less`, opened at a time, a line number from `search`, or the first match |
-| `ccs doctor --lite [--accept-config]` | Health checks |
+| Command                                                                                             | What it does                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ccs`                                                                                             | Session picker on a TTY (↑↓ move, ⏎ attach, `n` new, `s` stop, `q` quit); `ccs ls` otherwise                                                |
+| `ccs new [NAME] [--cwd DIR] [--no-attach] [--agent claude\|codex] [--resume ID] [-- --model opus]` | Create a session and attach. `--agent` defaults to `claude` (or `config.defaultAgent`)                                                           |
+| `ccs a\|attach [NAME] [--shrink] [--allow-setup]`                                                  | Attach; starts a stopped session first                                                                                                                 |
+| `ccs ls [--json]`                                                                                 | List sessions — a `TYPE` column shows `claude` or `codex`                                                                                       |
+| `ccs clients [NAME] [--json]`                                                                     | The terminals attached to a session: id, terminal, size, how long attached, last typed. Without NAME: the session you are inside, or every running one |
+| `ccs kick [NAME] CLIENT…\|--others`                                                               | Detach those terminals (or, with `--others`, every one but yours). The session keeps running; a kicked terminal does not reconnect                   |
+| `ccs stop NAME\|--all`                                                                             | Stop cleanly — `/exit` when idle, then SIGTERM. `claude` is never force-killed                                                                    |
+| `ccs restart NAME`                                                                                | Stop and start again with `--resume`; clears `FAILED`/`BLOCKED`/`EXITED`                                                                       |
+| `ccs rm NAME`                                                                                     | Remove a stopped session. **Claude's transcript is kept**                                                                                        |
+| `ccs search PATTERN [NAME…] [--since T] [--until T] [-i] [--json]`                               | Every line any session printed that matches, ended sessions too: name, time, line number                                                               |
+| `ccs view NAME [--at T\|--row N\|--grep RE] [--times]`                                              | A session's whole history in `less`, opened at a time, a line number from `search`, or the first match                                             |
+| `ccs doctor --lite [--accept-config]`                                                             | Health checks                                                                                                                                          |
 
 ### Things worth knowing
 
@@ -473,8 +474,7 @@ ccs proxy check                                  # CONNECT through the configure
 
 `none` removes every proxy variable; `shell` (for `default` and `feishu`) goes back to the shell's. A URL sets
 `http_proxy`, `https_proxy`, `all_proxy` and their upper-case forms, plus `no_proxy`. The setting is read at every
-start, so a running session picks up a change at `ccs restart NAME` (the Feishu connector at `ccs feishu stop &&
-ccs feishu start`).
+start, so a running session picks up a change at `ccs restart NAME` (the Feishu connector at `ccs feishu stop && ccs feishu start`).
 
 DNS: a client that uses these variables hands the host **name** to the proxy (HTTP `CONNECT`, or `socks5h://`), and
 the proxy resolves it — this covers `claude`, `codex`, `curl`, `git`, `pip`, `npm`. Only programs that ignore the
