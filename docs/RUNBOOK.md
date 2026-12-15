@@ -96,6 +96,10 @@ ccs new myproject --agent codex --resume <thread-id>      # resume an existing C
   working/idle/waiting — never a fabricated status.
 - **No Remote Control.** Codex's remote-control is a separate daemon, not a per-session flag; the phone
   app does not reach a Codex session hosted by ccs.
+- **Inline.** ccs starts Codex with `--no-alt-screen` (`config.codex.inline`, default true). A Codex session whose
+  terminal cannot select text is on the alternate screen: Codex has the mouse there, and its own copy is an OSC 52
+  write that `clients.osc52: none` drops (it still says "Copy sent to terminal · paste to verify"). It was started
+  before this, or with `codex.inline` false; `ccs restart NAME` brings it back inline.
 - **Extra args differ.** `config.codex.extraArgsAllow` (default: `--model`, `--sandbox`,
   `--ask-for-approval`, `--add-dir`, `--profile`, `--search`) governs what's allowed after `--`, separately
   from `config.claude.extraArgsAllow`.

@@ -27,7 +27,7 @@ test('capabilities state what Codex actually does, not what Claude does', () => 
 
 test('a new session launches with -C cwd and no session id', () => {
   const l = codex.buildLaunch(ctx());
-  assert.deepEqual(l.argv, ['/opt/codex/0.155.0/bin/codex', '-C', '/w/proj']);
+  assert.deepEqual(l.argv, ['/opt/codex/0.155.0/bin/codex', '-C', '/w/proj', '--no-alt-screen']);
   assert.equal(l.mode, 'new');
   assert.equal(l.sessionId, null, 'no id exists until Codex creates the thread');
   assert.equal(l.settingsFile, null, 'ccs never writes Codex config');
@@ -43,7 +43,7 @@ test('config.env.timezone reaches the Codex env as TZ', () => {
 
 test('a known thread id resumes it', () => {
   const l = codex.buildLaunch(ctx({ state: { lastSessionId: '01a0ba74-15de-7763-9852-1b5466afc64c' } }));
-  assert.deepEqual(l.argv, ['/opt/codex/0.155.0/bin/codex', 'resume', '01a0ba74-15de-7763-9852-1b5466afc64c', '-C', '/w/proj']);
+  assert.deepEqual(l.argv, ['/opt/codex/0.155.0/bin/codex', 'resume', '01a0ba74-15de-7763-9852-1b5466afc64c', '-C', '/w/proj', '--no-alt-screen']);
   assert.equal(l.mode, 'resume');
   assert.equal(l.sessionId, '01a0ba74-15de-7763-9852-1b5466afc64c');
 });
@@ -53,6 +53,20 @@ test('resumeArgv always carries the {sessionId} token the session spec requires'
     assert.ok(codex.buildLaunch(c).resumeArgv.includes('{sessionId}'),
       'spec.js rejects a resumeArgv without this token');
   }
+});
+
+test('Codex runs inline, on the terminal\'s own screen, unless codex.inline is false', () => {
+  // On the alternate screen Codex takes the mouse: the terminal can neither select nor keep what it says.
+  const l = codex.buildLaunch(ctx({ state: { lastSessionId: 'abc' } }));
+  assert.ok(l.argv.includes('--no-alt-screen'));
+  assert.ok(l.resumeArgv.includes('--no-alt-screen'), 'ccs restart resumes it inline too');
+  const off = codex.buildLaunch({ ...ctx(), config: { ...CONFIG, codex: { ...CONFIG.codex, inline: false } } });
+  assert.deepEqual(off.argv, ['/opt/codex/0.155.0/bin/codex', '-C', '/w/proj'], 'false leaves Codex its own screen');
+  assert.ok(!off.resumeArgv.includes('--no-alt-screen'));
+  // Codex refuses the flag given twice, so one passed after -- is not doubled.
+  const twice = codex.buildLaunch({ ...ctx({ intent: { claudeArgs: ['--no-alt-screen'] } }),
+    config: { ...CONFIG, codex: { extraArgsAllow: ['--no-alt-screen'] } } });
+  assert.equal(twice.argv.filter((a) => a === '--no-alt-screen').length, 1);
 });
 
 test('allowed extra args pass through; a disallowed flag is refused', () => {
@@ -103,7 +117,7 @@ test('Codex setup matching ignores partial login mentions and Claude notices', (
 
 test('resumeRequested: true resumes the exact validated thread id from intent.initialSessionId', () => {
   const l = codex.buildLaunch(ctx({ intent: { resumeRequested: true, initialSessionId: '01a0ba74-15de-7763-9852-1b5466afc64c' }, state: null }));
-  assert.deepEqual(l.argv, ['/opt/codex/0.155.0/bin/codex', 'resume', '01a0ba74-15de-7763-9852-1b5466afc64c', '-C', '/w/proj']);
+  assert.deepEqual(l.argv, ['/opt/codex/0.155.0/bin/codex', 'resume', '01a0ba74-15de-7763-9852-1b5466afc64c', '-C', '/w/proj', '--no-alt-screen']);
   assert.equal(l.mode, 'resume');
   assert.equal(l.sessionId, '01a0ba74-15de-7763-9852-1b5466afc64c');
 });

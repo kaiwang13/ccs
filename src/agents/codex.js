@@ -52,7 +52,12 @@ function buildLaunch({ intent, state, paths, config, bin }) {
   // (meant for Claude's --session-id, meaningless to Codex), and using it unconditionally would
   // make ccs try to "resume" a thread that was never created.
   const sessionId = (state && state.lastSessionId) || (intent.resumeRequested ? intent.initialSessionId : null);
-  const tail = ['-C', cwd, ...extra];
+  // Left to itself Codex takes the alternate screen and the mouse: the terminal then keeps none of it in its scrollback
+  // and cannot select it, and Codex's own copy is an OSC 52 write, which ccs passes on only when asked to. Inline, it is
+  // on the terminal's screen as Claude is. Every release from 0.154 on takes --no-alt-screen, `codex resume` too; it is
+  // given once, as Codex refuses it twice.
+  const screen = config.codex.inline === false || extra.includes('--no-alt-screen') ? [] : ['--no-alt-screen'];
+  const tail = ['-C', cwd, ...screen, ...extra];
   const { proxy, noProxy } = resolveSessionProxy(intent, config);
   // Codex takes no name argument — `name` here is ccs's own label, used for display only.
   return {

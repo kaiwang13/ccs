@@ -33,6 +33,7 @@ test('DEFAULTS equal spec §10.5 plus contract additions and are deep-frozen', (
   assert.equal(DEFAULTS.restart.attributedExitDelayMs, 500);
   assert.equal(DEFAULTS.holder.ringBytes, 8388608);
   assert.equal(DEFAULTS.claude.remoteControl, true);
+  assert.equal(DEFAULTS.codex.inline, true, 'Codex on the terminal\'s own screen, where the terminal selects and copies');
   assert.equal(DEFAULTS.registry.nfsTimeoutMs, 10000);
   assert.equal(DEFAULTS.logs.maxBytes, 5242880);
   assert.ok(Object.isFrozen(DEFAULTS));

@@ -334,6 +334,12 @@ count. Send at least one real message first.
   specially intercepted by `ccs` as "detach only"; Codex has no such interception, so typing an exit
   command goes straight through and quits the real process. The conversation itself is never lost (it's
   still a real Codex thread — `ccs restart NAME` resumes it), but the running session ends.
+- **Your terminal selects and copies, as in a Claude session.** Left to itself Codex takes the alternate screen and the
+  mouse, and selects and copies on its own; ccs starts it with `--no-alt-screen`, so what it says goes into your
+  terminal's scrollback and the session's history. Codex's `/copy` writes the clipboard through OSC 52, which reaches
+  you only with [`clients.osc52`](#clipboard). `"codex": { "inline": false }` leaves Codex its own screen: it then
+  selects with the mouse, and copies only through OSC 52. A session started before this keeps its screen until
+  `ccs restart NAME`.
 - **`--sandbox`, `--ask-for-approval`, `--profile`, `--search` and `--model`** are the extra flags allowed
   after `--` by default (`config.codex.extraArgsAllow`) — Claude's allowlist does not apply.
 - **No Remote Control.** Codex's remote-control is a separate daemon (`codex remote-control start`), not a

@@ -45,6 +45,10 @@ const DEFAULTS = deepFreeze({
   codex: {
     binary: 'auto',
     testedVersions: ['0.155.0', '0.155.1'],
+    // inline: Codex runs on the terminal's own screen (--no-alt-screen), as Claude does: what it says goes into the
+    // terminal's scrollback and the session's history, and the terminal selects and copies it. false leaves Codex the
+    // alternate screen, where it takes the mouse, selects for itself and copies only through OSC 52 (clients.osc52).
+    inline: true,
     // -c can set arbitrary config keys, so it is allowlisted deliberately rather than by default.
     extraArgsAllow: ['--model', '--sandbox', '--ask-for-approval', '--add-dir', '--profile', '--search'],
   },
@@ -124,6 +128,7 @@ const LEAVES = {
   'claude.extraArgsAllow': arrayOf((v) => typeof v === 'string' && /^--[A-Za-z][A-Za-z0-9-]*$/.test(v)),
   'codex.binary': (v) => v === 'auto' || (typeof v === 'string' && v.startsWith('/')),
   'codex.testedVersions': arrayOf((v) => typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v)),
+  'codex.inline': bool,
   'codex.extraArgsAllow': arrayOf((v) => typeof v === 'string' && /^--[A-Za-z][A-Za-z0-9-]*$/.test(v)),
   // Validated against the registry so a typo in config fails at load, not at the next `ccs new`.
   'defaultAgent': (v) => typeof v === 'string' && require('../agents/index.js').KNOWN_AGENTS.includes(v),
