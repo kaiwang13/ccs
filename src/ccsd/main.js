@@ -14,12 +14,13 @@ const { loadConfig } = require('../common/config.js');
 const { createRegistry } = require('../common/registry.js');
 const { closeNfsWorker } = require('../common/nfsworker.js');
 const { Ccsd } = require('./daemon.js');
+const { Follower } = require('./follow.js');
 
 /** @param {any} paths */
 const lockFile = (paths) => `${paths.runtimeDir}/locks/ccsd.lock`;
 
 /** Where one that waits for the lock says so, by its pid. @param {any} paths */
-const nextFile = (paths) => `${paths.runtimeDir}/locks/ccsd.next`;
+const nextFile = (paths) => paths.ccsdNextFile;
 
 /** Whether one is running. @param {any} paths */
 const isRunning = (paths) => isLocked(lockFile(paths));
@@ -54,7 +55,7 @@ async function main() {
   process.on('SIGHUP', () => {});
   await new Promise((resolve) => {
     const leave = () => { daemon.close().finally(() => resolve(undefined)); };
-    const daemon = new Ccsd({ paths, config, registry, log, onIdle: leave });
+    const daemon = new Ccsd({ paths, config, registry, log, onIdle: leave, follower: new Follower({ paths, registry, log, leave }) });
     process.on('SIGTERM', leave);
     log.info('ccsd.started', {});
     daemon.start();

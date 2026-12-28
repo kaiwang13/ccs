@@ -21,9 +21,10 @@ const IDLE_EXIT_MS = 60000;
 
 class Ccsd {
   /**
-   * @param {{paths: any, config: any, registry: any, log: any, clock?: import('nmux/base/types').Clock, timers?: object, scanMs?: number, idleExitMs?: number, onIdle?: () => void}} o
+   * @param {{paths: any, config: any, registry: any, log: any, clock?: import('nmux/base/types').Clock, timers?: object, scanMs?: number, idleExitMs?: number, onIdle?: () => void,
+   *   follower?: {tick: () => void}|null}} o follower: what has sessions follow the installed ccs
    */
-  constructor({ paths, config, registry, log, clock = realClock, timers = {}, scanMs = SCAN_MS, idleExitMs = IDLE_EXIT_MS, onIdle = () => {} }) {
+  constructor({ paths, config, registry, log, clock = realClock, timers = {}, scanMs = SCAN_MS, idleExitMs = IDLE_EXIT_MS, onIdle = () => {}, follower = null }) {
     this.paths = paths;
     this.config = config;
     this.registry = registry;
@@ -33,6 +34,7 @@ class Ccsd {
     this.scanMs = scanMs;
     this.idleExitMs = idleExitMs;
     this.onIdle = onIdle;
+    this.follower = follower;
     /** @type {Map<string, HostedSession>} */
     this.sessions = new Map();
     /** Sessions that have ended and may not have left yet, by when each was created: the same id can come back as a new one. */
@@ -62,6 +64,7 @@ class Ccsd {
     const now = this.clock.now();
     if (this.sessions.size > 0) this.idleSince = now;
     else if (now - this.idleSince >= this.idleExitMs) { this.onIdle(); return; }
+    if (this.follower) this.follower.tick();
     this.timer = this.clock.setTimeout(() => this._scan(), this.scanMs);
   }
 

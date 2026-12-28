@@ -16,22 +16,13 @@ const { listProcesses } = require('../../src/common/procinfo.js');
 const { lockFile } = require('../../src/ccsd/main.js');
 const { makeCcsEnv, runCcs, waitFor, REPO } = require('../helpers/ccsenv.js');
 const { spawnInTerminal } = require('../helpers/ptyterm.js');
+const { release: copyRelease } = require('../helpers/release.js');
 
 test.after(() => closeNfsWorker());
 const skip = !nmuxBin(process.env) && 'no nmux binary: npm run nmux:build';
 
 /** Another release beside this one: `change` is what its messages.js has otherwise. @param {string} dir @param {(s: string) => string} change */
-function release(dir, change) {
-  for (const d of ['src', 'bin', 'addons']) fs.cpSync(path.join(REPO, d), path.join(dir, d), { recursive: true, filter: (f) => !f.includes('node_modules') });
-  for (const d of ['node_modules', 'libexec', 'vendor']) fs.symlinkSync(path.join(REPO, d), path.join(dir, d));
-  fs.copyFileSync(path.join(REPO, 'package.json'), path.join(dir, 'package.json'));
-  const file = path.join(dir, 'src/sessiond/messages.js');
-  const text = fs.readFileSync(file, 'utf8');
-  const changed = change(text);
-  assert.notEqual(changed, text);
-  fs.writeFileSync(file, changed);
-  return path.join(dir, 'bin/ccs.js');
-}
+const release = (dir, change) => copyRelease(dir, { 'src/sessiond/messages.js': change });
 
 /** @param {any} ctx @param {string} id */
 const status = async (ctx, id) => (await controlRequest(ctx.paths.ctlSock(id), 'STATUS', {}, { timeoutMs: 3000 })).data;

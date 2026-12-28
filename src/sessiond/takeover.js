@@ -61,12 +61,13 @@ const agentPid = (status) => (status && status.child ? status.child.pid : null);
 /**
  * @param {{paths: any, config: any, rec: any, env: Record<string, string|undefined>, waitMs?: number, serverEnv?: Record<string, string|undefined>}} a
  *   serverEnv: what the next server is started with, for tests
- * @returns {Promise<{ok: boolean, clients: number, why?: string}>} clients: how many terminals were attached
+ * @returns {Promise<{ok: boolean, clients: number, why?: string, tried?: boolean}>} clients: how many terminals were attached;
+ *   tried: a next server was started, and it is that which failed
  */
 async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serverEnv }) {
   const id = rec.id;
   const file = path.join(paths.sessionDir(id), 'session.json');
-  const no = (/** @type {string} */ why) => ({ ok: false, clients: 0, why });
+  const no = (/** @type {string} */ why, tried = false) => ({ ok: false, clients: 0, why, tried });
   const launch = tryLock(path.join(paths.sessionDir(id), 'launch.lock'));
   if (!launch) return no('it is being started');
   try {
@@ -89,7 +90,7 @@ async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serve
     next.on('exit', () => { gone = true; });
     next.on('error', () => { gone = true; });
     await sleep(NEXT_READY_MS);
-    if (gone) { writeAtomic(file, had); return no('its new server did not start'); }                 // the old one was never told
+    if (gone) { writeAtomic(file, had); return no('its new server did not start', true); }                 // the old one was never told
     process.kill(old, 'SIGTERM');
 
     const deadline = Date.now() + waitMs;
@@ -104,7 +105,7 @@ async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serve
     }
     writeAtomic(file, had);                                                                         // before the holder starts the old one from it
     if (!gone && next.pid) { try { process.kill(next.pid, 'SIGTERM'); } catch { /* it has just gone */ } }
-    return no('its new server did not get on with it');
+    return no('its new server did not get on with it', true);
   } finally { launch.release(); }
 }
 

@@ -63,6 +63,8 @@ const DEFAULTS = deepFreeze({
   // saying so. nerdFont: whether the bar's buttons have a Nerd Font's icons and round ends: 'auto' is where a terminal is known to
   // show them (`ccs font`), and true or false the same for every one; a terminal has them from when it attaches. (watermark, the faint picture the bar replaced, is still accepted and does nothing.)
   overlay: { bar: true, dayLines: true, nerdFont: 'auto' },
+  // follow: running sessions go on under a newly installed ccs by themselves, their agents undisturbed (src/ccsd/follow.js).
+  update: { follow: true },
   // src/common/proxy.js: a URL, 'none', or null (keep the shell's). `ccs proxy` edits these.
   proxy: { session: null, feishu: null, noProxy: null },
   // Claude's UI does not survive a narrow terminal or a resize storm, and a shared session should not jump about. A
@@ -141,6 +143,7 @@ const LEAVES = {
   'overlay.watermark': bool,
   'overlay.dayLines': bool,
   'overlay.nerdFont': (v) => v === 'auto' || bool(v),
+  'update.follow': bool,
   'proxy.session': isProxySetting,
   // The Feishu SDK speaks only http(s) proxies.
   'proxy.feishu': (v) => v === null || v === 'none' || (isProxyUrl(v) && /^https?:/.test(v)),

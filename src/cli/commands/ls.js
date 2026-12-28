@@ -3,6 +3,22 @@
 /** `ccs ls [--json]` */
 const { parseArgs } = require('../args.js');
 const { collectSessions, formatTable } = require('../ls.js');
+const { ROOT, installedRelease } = require('../../common/release.js');
+const { onOtherReleases, progressOf } = require('../../ccsd/follow.js');
+
+/** What there is to say of sessions still under another version than the installed one, which this is. @param {any} ctx @param {any[]} rows */
+function versionNote(ctx, rows) {
+  if (installedRelease() !== ROOT) return '';
+  const others = new Set(onOtherReleases(ctx.paths));
+  const names = rows.filter((r) => others.has(r.id)).map((r) => r.name);
+  if (!names.length) return '';
+  const are = `${names.length} running session${names.length === 1 ? ' is' : 's are'} on another version of ccs: ${names.join(', ')}`;
+  const { stopped, failed } = progressOf(ctx.paths, ROOT);
+  if (stopped) return `ccs: ${are}\n     moving them stopped at '${stopped.name}' (${stopped.why}); they go on as they were · again: ccs reload --all\n`;
+  if (!ctx.config.update.follow) return `ccs: ${are} · ccs reload --all\n`;
+  const why = Object.values(failed).map((f) => f.why)[0];
+  return `ccs: ${are}\n     each moves by itself once nobody has typed in it for a moment${why ? ` (one has not yet: ${why})` : ''} · now: ccs reload --all\n`;
+}
 
 /** @param {string[]} argv @param {any} ctx */
 async function run(argv, ctx) {
@@ -18,6 +34,7 @@ async function run(argv, ctx) {
   } else {
     ctx.out.write(formatTable(rows, { cols: ctx.out.columns || 160 }));
   }
+  if (!flags['--json']) ctx.err.write(versionNote(ctx, rows));
   if (registryError) ctx.err.write(`ccs: session registry unreachable (${registryError.message}); only live sessions are listed\n`);
   return 0;
 }

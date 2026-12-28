@@ -6,10 +6,24 @@
  * one is of this version (src/sessiond/takeover.js). Attached terminals come back by themselves, and their clients give way to
  * this version's; one from before that was possible stays what it was until it is attached again. If the new server does not come up, the session goes on under the old one.
  */
+const fs = require('node:fs');
+const { tryLock } = require('nmux/platform/locks');
 const { parseArgs, UsageError } = require('../args.js');
 const { resolveTarget } = require('../resolve.js');
 const { recordName } = require('../../common/registry.js');
 const { hasOldClient, takeOver, replaceCcsd, hasHolder } = require('../../sessiond/takeover.js');
+
+/** ccsd moves one session at a time, which takes it this long at the most (src/ccsd/follow.js). */
+const OTHER_DONE_MS = 30000;
+
+/** @param {string} file @param {number} ms */
+async function lockWithin(file, ms) {
+  for (const until = Date.now() + ms; ;) {
+    const lock = tryLock(file);
+    if (lock || Date.now() > until) return lock;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
 
 /** @param {string[]} argv @param {any} ctx */
 async function run(argv, ctx) {
@@ -25,6 +39,14 @@ async function run(argv, ctx) {
   }
   if (!targets.length) { ctx.out.write('ccs: no running sessions\n'); return 0; }
 
+  const lock = await lockWithin(ctx.paths.reloadLock, OTHER_DONE_MS);
+  if (!lock) { ctx.err.write('ccs: sessions are being moved to another version already; try again in a moment\n'); return 1; }
+  try { return await reload(targets, ctx); } finally { lock.release(); }
+}
+
+/** @param {any[]} targets @param {any} ctx @returns {Promise<number>} */
+async function reload(targets, ctx) {
+  fs.rmSync(ctx.paths.followFile, { force: true });                                    // what came of moving them by themselves starts over
   // first, so that it is there for the sessions as they come: it is this version's that knows how
   if (!(await replaceCcsd(ctx.paths, ctx.env))) ctx.err.write('ccs: the program that looks after the agents (ccsd) could not be replaced by this version\'s\n');
   let failed = 0;

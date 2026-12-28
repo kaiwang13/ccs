@@ -157,6 +157,13 @@ on under the old one, and so does a terminal whose new client does not start. Wh
 agent was started, and the small process itself. A terminal attached with a ccs from before this could be done has the new keys
 once you detach and attach again; `ccs reload` names those.
 
+**Running sessions also follow the installed version by themselves.** ccsd, which looks after the agents, notices that another
+release is installed, gives way to that one's, and that one moves the sessions as `--hot` does, one after another, each once nobody
+has typed in it for ten seconds. So a session that `--hot` could not move has its turn later, and a rollback is followed too. A
+release whose ccsd does not start gets no session, and if the first session it moves fails, it leaves the others as they are.
+`ccs ls` names the sessions that are still on another version, and why. `{ "update": { "follow": false } }` turns this off.
+Installing a new version is still yours to do: nothing is downloaded by itself.
+
 Releases are immutable directories, so rolling back is one symlink:
 
 ```bash

@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { nmuxBin } = require('./nmuxbin.js');
 
-const ROOT = path.join(__dirname, '..', '..');
+const ROOT = fs.realpathSync(path.join(__dirname, '..', '..'));
 
 /** @param {Record<string, string|undefined>} [env] @returns {string} */
 function releaseId(env = process.env) {
@@ -21,4 +21,15 @@ function releaseId(env = process.env) {
 /** What to run to be told how this release attaches to a session: see `attachPlan` in src/cli/attach.js. @param {string} id */
 const attachPlanArgv = (id) => [process.execPath, path.join(ROOT, 'bin', 'ccs.js'), '__attach-plan', id];
 
-module.exports = { releaseId, attachPlanArgv };
+/**
+ * The release that is installed here now, where this is an installed one: `current`, beside the directory of releases, names it, and
+ * an update or a rollback changes that. Null for a checkout.
+ * @param {string} [root] @returns {string|null}
+ */
+function installedRelease(root = ROOT) {
+  const releases = path.dirname(root);
+  if (path.basename(releases) !== 'releases') return null;
+  try { return fs.realpathSync(path.join(releases, '..', 'current')); } catch { return null; }
+}
+
+module.exports = { ROOT, installedRelease, releaseId, attachPlanArgv };
