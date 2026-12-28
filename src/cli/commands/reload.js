@@ -3,8 +3,8 @@
 /**
  * `ccs reload NAME|--all`: a running session goes on under this version of ccs, and its agent does not notice. A session's
  * server can be replaced while its holder keeps the agent and its pty, which is what happens when one crashes; here the next
- * one is of this version (src/sessiond/takeover.js). Attached terminals come back by themselves, but are the client they were
- * started as until they are attached again. If the new server does not come up, the session goes on under the old one.
+ * one is of this version (src/sessiond/takeover.js). Attached terminals come back by themselves, and their clients give way to
+ * this version's; one from before that was possible stays what it was until it is attached again. If the new server does not come up, the session goes on under the old one.
  */
 const { parseArgs, UsageError } = require('../args.js');
 const { resolveTarget } = require('../resolve.js');
@@ -41,7 +41,7 @@ async function run(argv, ctx) {
   if (failed < targets.length && !(await replaceCcsd(ctx.paths, ctx.env))) {
     ctx.err.write('ccs: the program that looks after the agents (ccsd) is still the old one; it leaves with the last session\n');
   }
-  if (attached.length) ctx.out.write(`ccs: a terminal that was attached has the new keys and bar once you detach and attach again: ${attached.join(', ')}\n`);
+  if (attached.length) ctx.out.write(`ccs: a terminal attached with an older ccs has the new keys and bar once you detach and attach again: ${attached.join(', ')}\n`);
   return failed ? 1 : 0;
 }
 

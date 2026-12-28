@@ -11,8 +11,10 @@ const host = require('nmux/sdk');
 const { hhmm } = host;
 const { loadConfig } = require('../common/config.js');
 const { nmuxBin } = require('../common/nmuxbin.js');
+const { releaseId } = require('../common/release.js');
 const { attachActions } = require('../addon/host.js');
 const { getAgent } = require('../agents/index.js');
+const { recordName } = require('../common/registry.js');
 const { CCS_WORDS, CCS_KEYS, keysWith, fill } = require('../sessiond/messages.js');
 
 /** @typedef {'detached'|'client-exit'|'kicked'|'ended'|'lost'|'gave-up'} Leaving */
@@ -74,7 +76,7 @@ function attachSpec({ sockPath, name, config, flags, agent, addonsDir, nerdFontI
   const overlay = config.overlay && { ...config.overlay, barRow: getAgent(agent).capabilities.emptyLastRow ? 'last' : 'below',
     ...(nerdFontIn.length ? { nerdFontIn } : {}) };
   const addons = attachActions(config, addonsDir);
-  return { sock: sockPath, name, flags: { shrink: !!flags.shrink, allowSetup: !!flags.allowSetup, full: !!flags.full },
+  return { sock: sockPath, name, release: releaseId(), flags: { shrink: !!flags.shrink, allowSetup: !!flags.allowSetup, full: !!flags.full },
     config: { size, clients, input, overlay, keys: keysWith(addons.keys), ...(Object.keys(addons.actions).length ? { actions: addons.actions } : {}) },
     words: CCS_WORDS };
 }
@@ -104,6 +106,19 @@ function attachWith(bin, spec, io) {
 }
 
 /**
+ * `ccs __attach-plan ID`: how this release attaches to a session, for a client of another that is to give way to this one's: the
+ * binary, and what it is given. The flags are that client's to say.
+ * @param {any} ctx @param {string} id @returns {Promise<{bin: string, spec: object}|null>}
+ */
+async function attachPlan(ctx, id) {
+  const bin = nmuxBin(ctx.env);
+  const rec = bin && await ctx.registry.get(id);
+  if (!bin || !rec) return null;
+  const { paths, config } = ctx;
+  return { bin, spec: attachSpec({ sockPath: paths.ctlSock(id), name: recordName(rec), config, flags: {}, agent: rec.intent.agent, nerdFontIn: iconsSeenIn(paths) }) };
+}
+
+/**
  * Contract §6.22 (plus the session id, which the socket path needs, and its agent).
  * @param {{paths: any, id: string, name: string, agent?: string, flags?: {shrink?: boolean, allowSetup?: boolean, full?: boolean},
  *          io?: {stdin?: any, stdout?: any, stderr?: any, env?: Record<string, string|undefined>}}} a
@@ -116,4 +131,4 @@ function attach({ paths, id, name, agent, flags = {}, io = {} }) {
   return host.attach({ sockPath: paths.ctlSock(id), name, config, flags, text: CCS_TEXT, keys: CCS_KEYS, io });
 }
 
-module.exports = { iconsSeenIn, attach, attachPrecheck, attachSpec, detachLine, floorMessage, CCS_TEXT, CCS_KEYS };
+module.exports = { iconsSeenIn, attach, attachPlan, attachPrecheck, attachSpec, detachLine, floorMessage, CCS_TEXT, CCS_KEYS };

@@ -91,6 +91,11 @@ async function main(argv, io = {}) {
       case 'restart': return await require('./commands/restart.js').run(rest, ctx);
       case 'reload': return await require('./commands/reload.js').run(rest, ctx);
       case 'font': return await require('./commands/font.js').run(rest, ctx);
+      case '__attach-plan': {                                                          // run by an attached terminal's client, not by a person
+        const plan = rest.length === 1 ? await require('./attach.js').attachPlan(ctx, rest[0]) : null;
+        if (plan) out.write(`${JSON.stringify(plan)}\n`);
+        return plan ? 0 : 1;
+      }
       case 'rm': return await require('./commands/rm.js').run(rest, ctx);
       case 'search': return await require('./commands/search.js').run(rest, ctx);
       case 'view': return await require('./commands/view.js').run(rest, ctx);

@@ -1,6 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const path = require('node:path');
+const { REPO } = require('../helpers/ccsenv.js');
+const { releaseId } = require('../../src/common/release.js');
 const net = require('node:net');
 const { spawn } = require('node:child_process');
 const { T, FramedSocket } = require('nmux/internal/wire/proto');
@@ -23,7 +26,8 @@ function hello(sockPath, hello) {
 test('WELCOME, STATE, SNAPSHOT_BEGIN → OUTPUT → SNAPSHOT_END, then live input and output', { timeout: 60000 }, async (t) => {
   const e = await startTestSession(t);
   const a = await e.attach({ label: 'A' });
-  assert.deepEqual(Object.keys(a.welcome).sort(), ['ccsId', 'clientId', 'id', 'lifecycle', 'name', 'ping', 'policy', 'proto', 'pty', 't'].sort());
+  assert.deepEqual(Object.keys(a.welcome).sort(), ['ccsId', 'client', 'clientId', 'id', 'lifecycle', 'name', 'ping', 'policy', 'proto', 'pty', 't'].sort());
+  assert.deepEqual(a.welcome.client, { release: releaseId(), argv: [process.execPath, path.join(REPO, 'bin', 'ccs.js'), '__attach-plan', a.welcome.ccsId] }, 'how this release attaches, for a client of another');
   assert.deepEqual(a.welcome.policy, { floorCols: 50, floorRows: 8, hardMinCols: 40 });
   assert.equal(a.snapshots, 1);
   assert.ok(a.states.length >= 1);

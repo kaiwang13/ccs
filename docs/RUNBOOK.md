@@ -48,7 +48,7 @@ exec /absolute/path/to/node /absolute/path/to/ccs/bin/ccs.js "$@"
 | `ccs ls` / `ccs ls --json` | List sessions, the last used first (attached, then by when the last terminal left) — `TYPE` column shows `claude` or `codex` |
 | `ccs stop NAME` / `ccs stop --all` | Stop cleanly (`/exit` when idle, then closing the terminal, then SIGTERM; the agent is never force-killed) |
 | `ccs restart NAME` / `ccs restart --all` | Stop and start again with `--resume`; also clears `FAILED`/`BLOCKED`/`EXITED`. `--all` leaves those stopped with `ccs stop`, and the session it is run in |
-| `ccs reload NAME` / `ccs reload --all` | Replace a running session's server by this version's; the agent does not stop (`src/sessiond/takeover.js`). A failure leaves the session under the old one: see `log/<id>/sessiond.log` |
+| `ccs reload NAME` / `ccs reload --all` | Replace a running session's server by this version's; the agent does not stop (`src/sessiond/takeover.js`), and attached terminals' clients give way to this version's (`src/common/release.js`, nmux's `successor.rs`). A failure leaves the session under the old one: see `log/<id>/sessiond.log` |
 | `ccs font` | Whether this terminal's font has the icons of the bar's buttons; kept in `~/.local/state/ccs/fonts.json` |
 | `ccs rm NAME` | Remove a stopped session from ccs (the agent's own transcript/thread is kept) |
 | `ccs doctor --lite` | Health checks — includes Codex's (absent Codex is `ok`, never a failure) |

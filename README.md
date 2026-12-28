@@ -150,10 +150,12 @@ conversation continues where it was.
 
 **With `--hot`, nothing stops** (`sh install.sh update --hot`, or `… | sh -s update --hot`). A session is an agent, held by a small
 process that does nothing else, and a server that draws, keeps the history and speaks to the terminals. Only the server is
-replaced, by the new version's, in about a second; the agent goes on with what it was doing, and attached terminals come back
-by themselves. `ccs reload NAME|--all` does this for sessions still under an older version. If a new server does not come up, the
-session goes on under the old one. What it cannot change until `ccs restart`: how the agent was started, and the small process
-itself. A terminal that was attached has new keys once you detach and attach again.
+replaced, by the new version's, in about a second; the agent goes on with what it was doing. Attached terminals come back by
+themselves and become the new version's in place, with its keys and its bar; what you type in the second they are away is not
+kept. `ccs reload NAME|--all` does this for sessions still under an older version. If a new server does not come up, the session goes
+on under the old one, and so does a terminal whose new client does not start. What it cannot change until `ccs restart`: how the
+agent was started, and the small process itself. A terminal attached with a ccs from before this could be done has the new keys
+once you detach and attach again; `ccs reload` names those.
 
 Releases are immutable directories, so rolling back is one symlink:
 

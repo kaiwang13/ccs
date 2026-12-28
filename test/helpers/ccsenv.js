@@ -132,9 +132,9 @@ function spawnSessiond(ctx, args) {
 }
 
 /** Run `node bin/ccs.js ...args` to completion with pipes (non-TTY). */
-function runCcs(ctx, args, { timeoutMs = 90000, input } = {}) {
+function runCcs(ctx, args, { timeoutMs = 90000, input, ccs = path.join(REPO, 'bin/ccs.js') } = {}) {
   return new Promise((resolve, reject) => {
-    const c = cp.spawn(process.execPath, [path.join(REPO, 'bin/ccs.js'), ...args], { env: ctx.env, cwd: ctx.work, stdio: ['pipe', 'pipe', 'pipe'] });
+    const c = cp.spawn(process.execPath, [ccs, ...args], { env: ctx.env, cwd: ctx.work, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     c.stdout.on('data', (d) => { stdout += d; });

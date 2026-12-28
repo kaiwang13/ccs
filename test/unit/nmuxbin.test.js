@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const cp = require('node:child_process');
 const path = require('node:path');
 const { nmuxBin, hostEnv } = require('../../src/common/nmuxbin.js');
+const { releaseId } = require('../../src/common/release.js');
 const { attachSpec, detachLine, floorMessage } = require('../../src/cli/attach.js');
 const { CCS_WORDS, CCS_KEYS, fill } = require('../../src/sessiond/messages.js');
 
@@ -19,7 +20,7 @@ test('CCS_NMUX_BIN names the binary, or, empty, none; the server is started with
 test('the binary is given ccs\'s keys, the configuration the client reads and no more, its words and the flags', () => {
   const config = { size: { floorCols: 50 }, clients: { rejoinMax: 3 }, input: { escFlushMs: 40 }, overlay: { bar: true }, proxy: { session: 'http://p:3128' }, claude: {} };
   const spec = attachSpec({ sockPath: '/run/s/ctl.sock', name: 'api', config, flags: { shrink: true }, agent: 'claude' });
-  assert.deepEqual(spec, { sock: '/run/s/ctl.sock', name: 'api', flags: { shrink: true, allowSetup: false, full: false },
+  assert.deepEqual(spec, { sock: '/run/s/ctl.sock', name: 'api', release: releaseId(), flags: { shrink: true, allowSetup: false, full: false },
     config: { size: { floorCols: 50 }, clients: { rejoinMax: 3 }, input: { escFlushMs: 40 }, overlay: { bar: true, barRow: 'last' }, keys: CCS_KEYS }, words: CCS_WORDS });
   assert.deepEqual(JSON.parse(JSON.stringify(spec)), spec, 'all of it is data');
   assert.equal(attachSpec({ sockPath: '/s', name: 'api', config, flags: {} }).config.overlay.barRow, 'last', 'a record from before agents is Claude\'s');

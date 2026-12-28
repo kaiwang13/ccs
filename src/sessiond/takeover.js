@@ -27,6 +27,9 @@ const CCSD_LEAVES_MS = 5000;
 const POLL_MS = 50;
 /** Where a session is once a server has it in hand. */
 const IN_HAND = new Set(['RUNNING', 'SETUP_GATED', 'SUSPENDED', 'STARTING_SLOW']);
+/** And on its way there, for a moment. */
+const UNDER_WAY = new Set(['STARTING', 'RECOVERING']);
+const SETTLES_MS = 10000;
 
 const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -56,7 +59,8 @@ const agentPid = (/** @type {any} */ status) => (status && status.claude ? statu
 /**
  * @param {{paths: any, config: any, rec: any, env: Record<string, string|undefined>, waitMs?: number, serverEnv?: Record<string, string|undefined>}} a
  *   serverEnv: what the next server is started with, for tests
- * @returns {Promise<{ok: boolean, clients: number, why?: string}>}
+ * @returns {Promise<{ok: boolean, clients: number, why?: string}>} clients: how many terminals were attached with a client from before
+ *   there was one that gives way to the next release's
  */
 async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serverEnv }) {
   const id = rec.id;
@@ -65,7 +69,11 @@ async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serve
   const launch = tryLock(path.join(paths.sessionDir(id), 'launch.lock'));
   if (!launch) return no('it is being started');
   try {
-    const before = await statusOf(paths, id);
+    let before = await statusOf(paths, id);
+    for (const until = Date.now() + SETTLES_MS; before && UNDER_WAY.has(before.lifecycle) && Date.now() < until;) {
+      await sleep(POLL_MS);
+      before = await statusOf(paths, id);
+    }
     const old = serverOf(paths, id);
     if (!before || !old) return no('its server does not answer');
     if (!IN_HAND.has(before.lifecycle)) return no(`it is ${String(before.lifecycle).toLowerCase()}`);
@@ -87,7 +95,7 @@ async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serve
     while (Date.now() < deadline && !gone) {
       if (serverOf(paths, id) === next.pid) {
         const now = await statusOf(paths, id);
-        if (now && IN_HAND.has(now.lifecycle) && agentPid(now) === agentPid(before)) return { ok: true, clients: (before.clients || []).length };
+        if (now && IN_HAND.has(now.lifecycle) && agentPid(now) === agentPid(before)) return { ok: true, clients: (before.clients || []).filter((/** @type {any} */ c) => !c.release).length };
         if (now && now.lifecycle === 'BLOCKED') break;
       }
       await sleep(POLL_MS);

@@ -47,7 +47,7 @@ test('a reloaded session has another server and the same agent, and the terminal
   const r = await runCcs(ctx, ['reload', '--all']);
   assert.equal(r.code, 0, r.stderr);
   assert.match(r.stdout, /'one' runs on this version now; its agent never stopped/);
-  assert.match(r.stdout, /has the new keys and bar once you detach and attach again: one$/m);
+  assert.doesNotMatch(r.stdout, /detach and attach again/, 'its client is of a release that sees to that itself');
   const after = await running(ctx, one);
   assert.equal(after.claude.pid, before.claude.pid, 'the agent is the same process');
   assert.equal((await running(ctx, two)).claude.pid, other.claude.pid);
