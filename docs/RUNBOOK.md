@@ -51,7 +51,8 @@ exec /absolute/path/to/node /absolute/path/to/ccs/bin/ccs.js "$@"
 | `ccs rm NAME` | Remove a stopped session from ccs (the agent's own transcript/thread is kept) |
 | `ccs doctor --lite` | Health checks — includes Codex's (absent Codex is `ok`, never a failure) |
 
-While attached: **Ctrl+Z or Ctrl+\\ detaches** (the session keeps running). For Claude, typing `/exit` (or
+While attached: **Ctrl+Z or Ctrl+\\ detaches** (the session keeps running), and **Alt+K** detaches every
+other terminal and keeps yours. For Claude, typing `/exit` (or
 `/quit`) disconnects only your terminal; Claude restarts underneath for anyone else attached. **Codex has
 no equivalent interception** — an exit command typed into a Codex session goes straight to the real
 process and quits it (the conversation itself survives as a real thread; `ccs restart NAME` resumes it,

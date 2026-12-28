@@ -230,8 +230,8 @@ From a second terminal — another SSH session, another editor, another machine:
 ccs a myproject               # same session, in sync, in your own scrollback
 ```
 
-**Ctrl+Z** or **Ctrl+\\** detaches the terminal you are in; the session keeps running. Bare `ccs` opens a
-picker of your sessions.
+**Ctrl+Z** or **Ctrl+\\** detaches the terminal you are in; the session keeps running. **Alt+K** detaches every
+other terminal and keeps yours. Bare `ccs` opens a picker of your sessions.
 
 ## Commands
 
@@ -260,11 +260,12 @@ account can read `claude -n NAME` from `/proc/<pid>/cmdline`. The default name i
 `ccs-<id6>`; passing a readable name prints a one-line reminder. Names are `a-z 0-9 . _ -`, up to 40
 characters.
 
-**Seeing and detaching other terminals.** `ccs clients NAME` lists who is attached (like tmux's
-`list-clients`); `ccs kick NAME c3` detaches one of them. To detach everyone but yourself, type
-`! ccs kick --others` at the agent's prompt: run from inside the session, ccs knows your terminal — it is the
+**Seeing and detaching other terminals.** To detach everyone but yourself, press **Alt+K**: at once, without
+asking, and the agent never sees the key. The bar says it while another terminal is attached. `ccs clients NAME`
+lists who is attached (like tmux's `list-clients`); `ccs kick NAME c3` detaches one of them. `! ccs kick --others`
+at the agent's prompt does what Alt+K does: run from inside the session, ccs knows your terminal — it is the
 one that just typed the command — and NAME can be left out. From another terminal there is no client of yours
-to keep, so there you name the clients to detach.
+to keep, so there you name the clients to detach. Alt+K needs the nmux binary, not the older Node nmux.
 
 **`/exit` detaches, it does not stop.** Typing `/exit` or `/quit` disconnects only your terminal; anyone
 else stays attached. Use `ccs stop NAME` to end a session.

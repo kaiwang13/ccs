@@ -58,9 +58,13 @@ const CCS_WORDS = Object.freeze({
     '     widen it (I will attach automatically) · ccs attach {name} --shrink (min {hardMinCols} cols)', APP, '     (Ctrl+C gives up)'].join('\n'),
 });
 
-/** Agents take every other key, so there is no leader: these two detach at once, which the bar says. */
-const CCS_KEYS = Object.freeze({ leader: null, bindings: Object.freeze({}), direct: Object.freeze({ 'C-z': 'detach', 'C-\\': 'detach' }),
-  tips: Object.freeze({ detach: 'detach' }) });
+/**
+ * Agents take every other key, so there is no leader: these act at once, which the bar says. Two detach, and Alt+K, which neither
+ * agent has a use for, detaches every terminal but the one it is pressed on; the bar says that one while there are others.
+ */
+const CCS_KEYS = Object.freeze({ leader: null, bindings: Object.freeze({}),
+  direct: Object.freeze({ 'C-z': 'detach', 'C-\\': 'detach', 'M-k': 'kick-others' }),
+  tips: Object.freeze({ detach: 'detach', 'kick-others': 'kick others' }) });
 
 /**
  * ccs's keys with those of the add-ons that are on (src/addon/host.js's attachActions): their leader and the keys after it,

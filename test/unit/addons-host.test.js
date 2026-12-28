@@ -55,8 +55,8 @@ test('an add-on\'s keys that act at once go beside ccs\'s, with the words the ba
   const on = attachActions({ addons: { leader: 'C-]', notes: { enabled: true } } }, dir);
   assert.deepEqual(on.keys, { leader: 'C-]', bindings: { n: 'notes.open' }, direct: { 'M-n': 'notes.open' }, tips: { 'notes.open': 'notes' } });
   const keys = keysWith(on.keys);
-  assert.deepEqual(keys.direct, { ...CCS_KEYS.direct, 'M-n': 'notes.open' }, 'ccs\'s detach keys stay');
-  assert.deepEqual(Object.keys(keys.tips), ['detach', 'notes.open'], 'how to detach comes first');
+  assert.deepEqual(keys.direct, { ...CCS_KEYS.direct, 'M-n': 'notes.open' }, 'ccs\'s own keys stay');
+  assert.deepEqual(Object.keys(keys.tips), ['detach', 'kick-others', 'notes.open'], 'how to detach comes first');
   const own = attachActions({ addons: { leader: null, notes: { enabled: true, direct: { 'M-o': 'open', 'M-z': 'nothing' } } } }, dir);
   assert.deepEqual(own.keys, { direct: { 'M-o': 'notes.open' }, tips: { 'notes.open': 'notes' } }, 'no leader, and still keys');
   assert.equal(manifests(addons(t, { bad: { ...NOTES, name: 'bad', direct: { 'M-b': 'missing' } } })).length, 0, 'a key for no action');
