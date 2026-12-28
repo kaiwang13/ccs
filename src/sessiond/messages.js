@@ -59,22 +59,26 @@ const CCS_WORDS = Object.freeze({
 });
 
 /**
- * Agents take every other key, so there is no leader: these act at once, which the bar says. Two detach, and Alt+K, which neither
- * agent has a use for, detaches every terminal but the one it is pressed on; the bar says that one while there are others.
+ * Agents take every other key, so there is no leader: these act at once. The bar has a button for each, after a hint on Alt+M,
+ * which has the buttons take the mouse. Two detach, and Alt+K detaches every terminal but the one it is pressed on; its button is
+ * there while there are others. Neither agent has a use for Alt+M or Alt+K.
  */
 const CCS_KEYS = Object.freeze({ leader: null, bindings: Object.freeze({}),
-  direct: Object.freeze({ 'C-z': 'detach', 'C-\\': 'detach', 'M-k': 'kick-others' }),
-  tips: Object.freeze({ detach: 'detach', 'kick-others': 'kick others' }) });
+  direct: Object.freeze({ 'C-z': 'detach', 'C-\\': 'detach', 'M-m': 'buttons', 'M-k': 'kick-others' }),
+  tips: Object.freeze({ buttons: 'to click', detach: 'Detach', 'kick-others': 'Kick others' }),
+  icons: Object.freeze({ detach: '⇤', 'kick-others': '✕' }) });
 
 /**
  * ccs's keys with those of the add-ons that are on (src/addon/host.js's attachActions): their leader and the keys after it,
- * and their keys that act at once and words for the bar beside ccs's own.
- * @param {{leader?: string, bindings?: Record<string, string>, direct?: Record<string, string>, tips?: Record<string, string>}|null} addons
+ * and their keys that act at once, and words and icons for the bar, beside ccs's own.
+ * @param {{leader?: string, bindings?: Record<string, string>, direct?: Record<string, string>, tips?: Record<string, string>,
+ *          icons?: Record<string, string>}|null} addons
  */
 function keysWith(addons) {
   if (!addons) return CCS_KEYS;
   return { ...CCS_KEYS, ...(addons.leader ? { leader: addons.leader, bindings: addons.bindings || {} } : {}),
-    direct: { ...CCS_KEYS.direct, ...addons.direct }, tips: { ...CCS_KEYS.tips, ...addons.tips } };
+    direct: { ...CCS_KEYS.direct, ...addons.direct }, tips: { ...CCS_KEYS.tips, ...addons.tips },
+    icons: { ...CCS_KEYS.icons, ...addons.icons } };
 }
 
 /**

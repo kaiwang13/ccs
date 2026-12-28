@@ -134,18 +134,18 @@ test('Alt+K on an attached terminal detaches every other one, whoever typed last
   await term.waitText(/RECEIVED: after/, 10000);
 });
 
-test('the bar says Alt+K while another terminal is attached, and no longer once it has been sent away', { timeout: 120000, skip: noBinary }, async (t) => {
+test('the bar has a button for Alt+K while another terminal is attached, and no longer once it has been sent away', { timeout: 120000, skip: noBinary }, async (t) => {
   const ctx = makeCcsEnv(t, { env: { CCS_CODEX_BIN: path.join(REPO, 'test/fake/fakecodex') } });
   const created = await runCcs(ctx, ['new', 'cx', '--agent', 'codex', '--no-attach']);
   assert.equal(created.code, 0, created.stderr);
   const bar = async (term) => (await term.screen()).at(-1) || '';
   const mine = attachIn(t, ctx, 'cx');
-  await waitFor(async () => /\^Z detach/.test(await bar(mine)), 30000, 'the bar');
-  assert.doesNotMatch(await bar(mine), /Alt\+K/, 'nobody else is there');
+  await waitFor(async () => /▐⇤ Detach/.test(await bar(mine)), 30000, 'the bar');
+  assert.doesNotMatch(await bar(mine), /Kick/, 'nobody else is there');
   const other = attachIn(t, ctx, 'cx');
-  await waitFor(async () => /2 attached.*\^Z detach {2}Alt\+K kick others/.test(await bar(mine)), 30000, 'the bar to say the key');
+  await waitFor(async () => /▐⇤ Detach(?: \^Z)?▌▐✕ Kick others/.test(await bar(mine)), 30000, 'the bar to have the button');
   mine.write('\x1bk');
   assert.equal((await other.exited).exitCode, 0);
   assert.match((await other.lines()).join('\n'), /── ccs · detached from cx \d\d:\d\d by \S+ \S+ · still running · ccs a cx ──/);
-  await waitFor(async () => /\^Z detach/.test(await bar(mine)) && !/Alt\+K|attached/.test(await bar(mine)), 10000, 'the bar to stop saying it');
+  await waitFor(async () => /▐⇤ Detach/.test(await bar(mine)) && !/Kick/.test(await bar(mine)), 10000, 'the button to go');
 });

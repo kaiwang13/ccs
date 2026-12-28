@@ -231,7 +231,7 @@ ccs a myproject               # same session, in sync, in your own scrollback
 ```
 
 **Ctrl+Z** or **Ctrl+\\** detaches the terminal you are in; the session keeps running. **Alt+K** detaches every
-other terminal and keeps yours. Bare `ccs` opens a picker of your sessions.
+other terminal and keeps yours. **Alt+M** lets you click these on the bar at the bottom instead. Bare `ccs` opens a picker of your sessions.
 
 ## Commands
 
@@ -261,11 +261,11 @@ account can read `claude -n NAME` from `/proc/<pid>/cmdline`. The default name i
 characters.
 
 **Seeing and detaching other terminals.** To detach everyone but yourself, press **Alt+K**: at once, without
-asking, and the agent never sees the key. The bar says it while another terminal is attached. `ccs clients NAME`
+asking, and the agent never sees the key. The bar has a button for it while another terminal is attached. `ccs clients NAME`
 lists who is attached (like tmux's `list-clients`); `ccs kick NAME c3` detaches one of them. `! ccs kick --others`
 at the agent's prompt does what Alt+K does: run from inside the session, ccs knows your terminal — it is the
 one that just typed the command — and NAME can be left out. From another terminal there is no client of yours
-to keep, so there you name the clients to detach. Alt+K needs the nmux binary, not the older Node nmux.
+to keep, so there you name the clients to detach. Alt+K and Alt+M need the nmux binary, not the older Node nmux.
 
 **`/exit` detaches, it does not stop.** Typing `/exit` or `/quit` disconnects only your terminal; anyone
 else stays attached. Use `ccs stop NAME` to end a session.
@@ -433,11 +433,17 @@ api  2026-11-01 16:42:07  #18342  ⎿  API Error: rate limit exceeded, retrying 
 $ ccs view api --at '2026-11-01 16:40'
 ```
 
-A bar on your terminal's last row says ccs, the session's name, how many terminals are attached, how to detach, the keys of
-the add-ons that are on, and the date and time in the sessions' time zone; the session scrolls above it, into your
-terminal's own scrollback, and the bar never reaches the scrollback or the history. Claude keeps its last row empty, so in a
-Claude session the bar is on that row, and Claude has every row of the terminal; it steps aside while Claude has something
-there. A line in the scrollback marks each new day. To turn these off:
+The bar on your terminal's last row says ccs, the session's name and the time in the sessions' time zone, and has a button for
+each key: detach, kick others while another terminal is attached, and those of the add-ons that are on. Press **Alt+M** and they
+can be clicked: each lights up under the mouse, its key shows where the time was, and a click does what the key does. The session
+goes on above, and what you type still reaches the agent. A click on a button or above the bar, Esc or Alt+M ends it. The buttons
+cannot always be clickable, because a terminal that reports the mouse to a program no longer selects or scrolls by itself. A wide
+terminal also has the date, and each key on its button.
+
+The session scrolls above the bar, into your terminal's own scrollback, and the bar never reaches the scrollback or the
+history. Claude keeps its last row empty, so in a Claude session the bar is on that row, and Claude has every row of the
+terminal; the bar steps aside while Claude has something there, except in interactive mode. A line in the scrollback marks each
+new day. To turn these off:
 
 ```json
 { "history": { "keep": false }, "overlay": { "bar": false, "dayLines": false } }

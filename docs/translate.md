@@ -41,8 +41,8 @@ answer or in it as `<think>…</think>`, and so are the blank lines such a model
 but its own is asked again without one. Reasoning makes a translation slower and no better, and a server may let you turn
 it off: for Qwen3 on vLLM, `"body": { "chat_template_kwargs": { "enable_thinking": false } }`.
 
-Alt+G, Alt+E, Alt+R and Alt+A are ccs's while you are attached: the agent never sees them, and nmux's bar at the foot of the
-terminal names them. On a Mac, Alt is Option: Option+G, Option+R and Option+A work as they are. The terminal sends them as
+Alt+G, Alt+E, Alt+R and Alt+A are ccs's while you are attached: the agent never sees them, and the bar at the foot of the
+terminal has a button for each, to click after Alt+M. On a Mac, Alt is Option: Option+G, Option+R and Option+A work as they are. The terminal sends them as
 `©`, `®` and `å`, and ccs takes those as the keys, so while you are attached they are not typed into the agent. Option+E
 begins an accent on a Mac's keyboard and sends nothing by itself: press Option+E and then Space. A terminal set to send
 Option as Alt sends every one as it is (VS Code: `"terminal.integrated.macOptionIsMeta": true`; Terminal: Use Option as Meta

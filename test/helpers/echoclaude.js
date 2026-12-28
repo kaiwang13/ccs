@@ -8,7 +8,8 @@
 //  - Ctrl+G edits the line as Claude does: in $VISUAL or else $EDITOR, split on spaces, with a file holding it last,
 //    which is the line afterwards unless the editor failed; prints `EDITED: <line>`
 //  - records argv/env/cwd to $HOME/echoclaude-<pid>.json
-//  - options from $HOME/echoclaude.json: {"historyLines": 40}
+//  - options from $HOME/echoclaude.json: {"historyLines": 40, "frame": false}; with `frame` its prompt is a box it draws again
+//    after every key and every change of size, by moves relative to its cursor, which it leaves on an empty row below, as Claude does
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -54,7 +55,18 @@ function quit(code) { cleanup(); process.exit(code); }
 const out = (s) => process.stdout.write(s);
 out(`echoclaude ${name} ${sessionId}\r\n`);
 for (let i = 1; i <= historyLines; i++) out(`history line ${i}\r\n`);
-out('❯ ');
+const RULE = '─'.repeat(20);
+const box = () => [`${RULE} prompt`, `❯ ${line}`, RULE, '  model', '  mode'];
+const drawBox = () => out(`${box().join('\r\n')}\r\n`);
+/** The box again, below what is said now. @param {string} [said] */
+const redraw = (said = '') => { out(`\x1b[2K${'\x1b[1A\x1b[2K'.repeat(box().length)}${said}`); drawBox(); };
+let line = '';
+if (opts.frame) {
+  drawBox();
+  process.on('SIGWINCH', () => redraw());
+} else {
+  out('❯ ');
+}
 if (process.stdin.isTTY) process.stdin.setRawMode(true);
 setTimeout(() => writeSessionJson('idle'), 100);
 
@@ -75,12 +87,16 @@ function editLine() {
   out(`\r\nEDITED: ${line}\r\n❯ ${line}`);
 }
 
-let line = '';
 const decoder = new (require('string_decoder').StringDecoder)('utf8');
 process.stdin.on('data', (data) => {
   for (const ch of decoder.write(data)) {
     const b = /** @type {number} */ (ch.codePointAt(0));
-    if (b === 0x07) {
+    if (opts.frame) {
+      const said = b === 0x0d ? `RECEIVED: ${line}\r\n` : '';
+      if (b === 0x0d) line = '';
+      else if (b >= 0x20 && b !== 0x7f) line += ch;
+      redraw(said);
+    } else if (b === 0x07) {
       editLine();
     } else if (b === 0x0d) {
       out(`\r\nRECEIVED: ${line}\r\n`);

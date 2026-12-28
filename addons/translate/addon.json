@@ -10,7 +10,8 @@
     "editor": "the agent's editor for a draft: a draft in Chinese comes back in English"
   },
   "direct": { "M-g": "draft", "M-e": "compose", "M-r": "read", "M-a": "whole" },
-  "tips": { "draft": "to English", "compose": "pad", "read": "read", "whole": "all in Chinese" },
+  "tips": { "draft": "English", "compose": "Pad", "read": "Read", "whole": "Full reply" },
+  "icons": { "draft": "⇄", "compose": "✎", "read": "◉", "whole": "≡" },
   "commands": { "translate": "translate text between Chinese and English" },
   "draftEditor": "editor"
 }
