@@ -1,6 +1,10 @@
 'use strict';
 // @ts-check
-/** `node src/ccsd/main.js`: one per user, and a second one leaves at once. */
+/**
+ * `node src/ccsd/main.js`: one per user, and a second one leaves at once. With `--next` it is to take the place of the one there
+ * is, and waits for that to go: every session's server starts a ccsd of its own version within a second of there being none, and
+ * one that starts only then may find another version's there.
+ */
 const fs = require('node:fs');
 const { createLogger } = require('nmux/base/log');
 const { tryLock, isLocked } = require('nmux/platform/locks');
@@ -14,13 +18,32 @@ const { Ccsd } = require('./daemon.js');
 /** @param {any} paths */
 const lockFile = (paths) => `${paths.runtimeDir}/locks/ccsd.lock`;
 
+/** Where one that waits for the lock says so, by its pid. @param {any} paths */
+const nextFile = (paths) => `${paths.runtimeDir}/locks/ccsd.next`;
+
 /** Whether one is running. @param {any} paths */
 const isRunning = (paths) => isLocked(lockFile(paths));
+
+const NEXT_WAIT_MS = 15000;
+const NEXT_POLL_MS = 5;
+
+/** The lock, once whoever has it lets go, or null if it does not. @param {any} paths */
+async function lockNext(paths) {
+  fs.writeFileSync(nextFile(paths), `${process.pid}\n`, { mode: 0o600 });
+  try {
+    for (const until = Date.now() + NEXT_WAIT_MS; Date.now() < until;) {
+      const lock = tryLock(lockFile(paths));
+      if (lock) return lock;
+      await new Promise((r) => setTimeout(r, NEXT_POLL_MS));
+    }
+    return null;
+  } finally { fs.rmSync(nextFile(paths), { force: true }); }
+}
 
 async function main() {
   const paths = resolvePaths(process.env);
   ensureRuntime(paths);
-  const lock = tryLock(lockFile(paths));
+  const lock = tryLock(lockFile(paths)) || (process.argv.includes('--next') ? await lockNext(paths) : null);
   if (!lock) return 0;
   // Which process holds it, for a person or a test to find on a system where another process's environment cannot be read.
   fs.ftruncateSync(lock.fd, 0);
@@ -47,4 +70,4 @@ if (require.main === module) {
   main().then((code) => process.exit(code), (e) => { process.stderr.write(`ccsd: ${e && e.stack}\n`); process.exit(1); });
 }
 
-module.exports = { main, isRunning, lockFile };
+module.exports = { main, isRunning, lockFile, nextFile };

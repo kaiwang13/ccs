@@ -18,7 +18,7 @@ const { hostEnv } = require('../common/nmuxbin.js');
 const { loadScreens } = require('../claude/screens.js');
 const { CCSD_MAIN, hostSpec } = require('./agentsession.js');
 const { buildSessionSpec } = require('./startspec.js');
-const { isRunning, lockFile } = require('../ccsd/main.js');
+const { isRunning, lockFile, nextFile } = require('../ccsd/main.js');
 
 /** The next server is waiting for the lock by then: it reads one file before that. */
 const NEXT_READY_MS = 300;
@@ -108,26 +108,38 @@ async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serve
   } finally { launch.release(); }
 }
 
+/** The pid in a file whoever it is about wrote it to, or null. @param {string} file */
+function pidIn(file) {
+  try {
+    const pid = Number(fs.readFileSync(file, 'utf8').trim());
+    return Number.isSafeInteger(pid) && pid > 1 ? pid : null;
+  } catch { return null; }
+}
+
+/** @param {() => boolean} is @param {number} ms */
+async function within(is, ms) {
+  for (const until = Date.now() + ms; !is() && Date.now() < until;) await sleep(POLL_MS);
+  return is();
+}
+
 /**
- * The one ccsd there is replaced by this version's, which takes on every session, those still under an older version too. Should it
- * not come up, a session's server starts the one of its own version again.
- * @param {any} paths @param {Record<string, string|undefined>} env @returns {Promise<boolean>} whether this version's is there now
+ * The one ccsd there is replaced by this version's, which takes on every session, those still under an older version too. This one
+ * waits for the lock before the other is told to go. Should it not come up, a session's server starts the one of its own version.
+ * @param {any} paths @param {Record<string, string|undefined>} env
+ * @returns {Promise<number|null>} its pid, or null where another is there or none
  */
 async function replaceCcsd(paths, env) {
-  const running = isRunning(paths);
-  if (running) {
-    const pid = Number(fs.readFileSync(lockFile(paths), 'utf8').trim());                            // written by whoever holds the lock
-    if (!Number.isSafeInteger(pid) || pid <= 1) return false;
-    try { process.kill(pid, 'SIGTERM'); } catch { /* it has just left */ }
-    const deadline = Date.now() + CCSD_LEAVES_MS;
-    while (isRunning(paths) && Date.now() < deadline) await sleep(POLL_MS);
-    if (isRunning(paths)) return false;
-  }
-  const child = cp.spawn(process.execPath, [CCSD_MAIN], { detached: true, stdio: 'ignore', cwd: '/', env: { ...env, UV_THREADPOOL_SIZE: '16' } });
+  const child = cp.spawn(process.execPath, [CCSD_MAIN, '--next'], { detached: true, stdio: 'ignore', cwd: '/', env: { ...env, UV_THREADPOOL_SIZE: '16' } });
   child.unref();
-  const up = Date.now() + CCSD_LEAVES_MS;
-  while (!isRunning(paths) && Date.now() < up) await sleep(POLL_MS);
-  return isRunning(paths);
+  const pid = child.pid || 0;
+  const has = () => isRunning(paths) && pidIn(lockFile(paths)) === pid;
+  if (!(await within(() => has() || pidIn(nextFile(paths)) === pid, CCSD_LEAVES_MS))) return null;
+  if (!has()) {
+    const old = pidIn(lockFile(paths));                                                             // written by whoever holds the lock
+    if (old === null) return null;
+    try { process.kill(old, 'SIGTERM'); } catch { /* it has just left */ }
+  }
+  return (await within(has, CCSD_LEAVES_MS)) ? pid : null;
 }
 
 /**

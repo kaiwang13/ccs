@@ -12,6 +12,8 @@ const path = require('node:path');
 const { controlRequest } = require('nmux/internal/wire/ctlclient');
 const { closeNfsWorker } = require('../../src/common/nfsworker.js');
 const { nmuxBin } = require('../../src/common/nmuxbin.js');
+const { listProcesses } = require('../../src/common/procinfo.js');
+const { lockFile } = require('../../src/ccsd/main.js');
 const { makeCcsEnv, runCcs, waitFor, REPO } = require('../helpers/ccsenv.js');
 const { spawnInTerminal } = require('../helpers/ptyterm.js');
 
@@ -105,4 +107,19 @@ test('a client that gives way while its session is still growing to its terminal
   for (const what of [/history line 1$/m, /history line 40$/m, /RECEIVED: first/]) assert.match(lines, what);
   term.write('\x1a');
   await term.waitText(/detached from one \d\d:\d\d · running on/, 10000);
+});
+
+test('the next release\'s ccsd is there after a reload, however slow it is to start and however many sessions start the old one', { timeout: 120000, skip }, async (t) => {
+  // each session's server starts a ccsd of its own release within a second of there being none
+  const ctx = makeCcsEnv(t, { config: { start: { staggerMs: 50, readyTimeoutMs: 4000 }, size: { defaultCols: 100, defaultRows: 30 } } });
+  const next = release(path.join(ctx.root, 'next'), (s) => s.replace("const STILL = 'still running'", "const STILL = 'running on'"));
+  const main = path.join(ctx.root, 'next/src/ccsd/main.js');
+  fs.writeFileSync(main, fs.readFileSync(main, 'utf8').replace("'use strict';", "'use strict';\nif (require.main === module) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2500);"));
+  for (let i = 0; i < 5; i++) assert.equal((await runCcs(ctx, ['new', `s${i}`, '--no-attach'])).code, 0);
+  const r = await runCcs(ctx, ['reload', '--all'], { ccs: next });
+  assert.equal(r.code, 0, r.stderr);
+  assert.doesNotMatch(r.stderr, /could not be replaced/);
+  const pid = Number(fs.readFileSync(lockFile(ctx.paths), 'utf8').trim());
+  assert.ok(listProcesses().some((p) => p.pid === pid && p.argv && p.argv.includes(main)), 'the ccsd there is the next release\'s');
+  await waitFor(async () => JSON.parse((await runCcs(ctx, ['ls', '--json'])).stdout).every((/** @type {any} */ s) => s.lifecycle === 'RUNNING'), 10000, 'every session to be running');
 });
