@@ -10,6 +10,8 @@
  *     "direct":      { "M-e": "compose" },   a key that runs one at once, with no leader: `M-e` is Alt+E
  *     "tips":        { "compose": "Pad" },   the word on the bar's button for an action
  *     "icons":       { "compose": "✎" },     and a character before it, one column wide and in every font
+ *     "nerdIcons":   { "compose": "\udb80\udfeb" },  the same from a Nerd Font's icons, for a terminal that has one
+ *     "notes":       { "compose": "Write in Chinese" },  what it does, for when the mouse is over it: two dozen letters at most
  *     "commands":    { "translate": "…" },  `ccs translate …`
  *     "draftEditor": "editor" }             the action an agent runs as the editor of a draft (VISUAL, EDITOR)
  *
@@ -26,7 +28,7 @@ const API = 1;
 
 /** @typedef {{name: string, api: number, main: string, actions?: Record<string, string>, keys?: Record<string, string>,
  *            direct?: Record<string, string>, tips?: Record<string, string>, icons?: Record<string, string>,
- *            commands?: Record<string, string>, draftEditor?: string, dir: string}} Manifest */
+ *            nerdIcons?: Record<string, string>, notes?: Record<string, string>, commands?: Record<string, string>, draftEditor?: string, dir: string}} Manifest */
 
 const isPlainObject = (/** @type {unknown} */ v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** @param {unknown} v */
@@ -36,9 +38,9 @@ const texts = (v) => v === undefined || (isPlainObject(v) && Object.values(/** @
 function valid(m, name) {
   return isPlainObject(m) && m.name === name && /^[a-z][a-z0-9-]*$/.test(name) && m.api === API
     && typeof m.main === 'string' && !m.main.includes('..') && texts(m.actions) && texts(m.keys) && texts(m.direct)
-    && texts(m.tips) && texts(m.icons) && texts(m.commands)
+    && texts(m.tips) && texts(m.icons) && texts(m.nerdIcons) && texts(m.notes) && texts(m.commands)
     && [m.keys, m.direct].every((t) => Object.values(t || {}).every((a) => Object.hasOwn(m.actions || {}, a)))
-    && [m.tips, m.icons].every((t) => Object.keys(t || {}).every((a) => Object.hasOwn(m.actions || {}, a)))
+    && [m.tips, m.icons, m.nerdIcons, m.notes].every((t) => Object.keys(t || {}).every((a) => Object.hasOwn(m.actions || {}, a)))
     && (m.draftEditor === undefined || Object.hasOwn(m.actions || {}, m.draftEditor));
 }
 
@@ -70,10 +72,11 @@ const argvOf = (m, verb, args = []) => [process.execPath, path.join(m.dir, m.mai
 /**
  * What a terminal attaching is given: the actions of the add-ons that are on, named `<add-on>.<action>`, as commands nmux
  * runs with the terminal lent, the keys after the leader that run them (none without a leader), the keys that run them at
- * once, and the words and icons of their buttons on the bar. An agent's editor for a draft is the agent's to run, and no key's.
+ * once, and the words, icons and notes of their buttons on the bar. An agent's editor for a draft is the agent's to run, and no key's.
  * @param {any} config @param {string} [dir]
  * @returns {{actions: Record<string, string[]>, keys: {leader?: string, bindings?: Record<string, string>,
- *            direct?: Record<string, string>, tips?: Record<string, string>, icons?: Record<string, string>}|null}}
+ *            direct?: Record<string, string>, tips?: Record<string, string>, icons?: Record<string, string>,
+ *            nerdIcons?: Record<string, string>, notes?: Record<string, string>}|null}}
  */
 function attachActions(config, dir) {
   /** @type {Record<string, string[]>} */
@@ -86,6 +89,10 @@ function attachActions(config, dir) {
   const tips = {};
   /** @type {Record<string, string>} */
   const icons = {};
+  /** @type {Record<string, string>} */
+  const nerdIcons = {};
+  /** @type {Record<string, string>} */
+  const notes = {};
   for (const m of enabledAddons(config, dir)) {
     for (const action of Object.keys(m.actions || {})) {
       if (action !== m.draftEditor) actions[`${m.name}.${action}`] = argvOf(m, action);
@@ -97,7 +104,7 @@ function attachActions(config, dir) {
         if (typeof action === 'string' && Object.hasOwn(actions, `${m.name}.${action}`)) into[key] = `${m.name}.${action}`;
       }
     }
-    for (const [table, into] of /** @type {const} */ ([['tips', tips], ['icons', icons]])) {
+    for (const [table, into] of /** @type {const} */ ([['tips', tips], ['icons', icons], ['nerdIcons', nerdIcons], ['notes', notes]])) {
       for (const [action, text] of Object.entries(m[table] || {})) {
         if (Object.hasOwn(actions, `${m.name}.${action}`)) into[`${m.name}.${action}`] = text;
       }
@@ -106,7 +113,8 @@ function attachActions(config, dir) {
   const leader = config.addons && config.addons.leader;
   const keys = { ...(leader && Object.keys(bindings).length ? { leader, bindings } : {}),
     ...(Object.keys(direct).length ? { direct } : {}), ...(Object.keys(tips).length ? { tips } : {}),
-    ...(Object.keys(icons).length ? { icons } : {}) };
+    ...(Object.keys(icons).length ? { icons } : {}), ...(Object.keys(nerdIcons).length ? { nerdIcons } : {}),
+    ...(Object.keys(notes).length ? { notes } : {}) };
   return { actions, keys: keys.bindings || keys.direct ? keys : null };
 }
 

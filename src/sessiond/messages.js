@@ -59,26 +59,30 @@ const CCS_WORDS = Object.freeze({
 });
 
 /**
- * Agents take every other key, so there is no leader: these act at once. The bar has a button for each, after a hint on Alt+M,
- * which has the buttons take the mouse. Two detach, and Alt+K detaches every terminal but the one it is pressed on; its button is
+ * Agents take every other key, so there is no leader: these act at once. The bar has a button for each, after Alt+M, which has
+ * the buttons take the mouse; the one it is over says at the left what it does (`notes`). Two detach, and Alt+K detaches every terminal but the one it is pressed on; its button is
  * there while there are others. Neither agent has a use for Alt+M or Alt+K.
  */
 const CCS_KEYS = Object.freeze({ leader: null, bindings: Object.freeze({}),
   direct: Object.freeze({ 'C-z': 'detach', 'C-\\': 'detach', 'M-m': 'buttons', 'M-k': 'kick-others' }),
-  tips: Object.freeze({ buttons: 'to click', detach: 'Detach', 'kick-others': 'Kick others' }),
-  icons: Object.freeze({ detach: '⇤', 'kick-others': '✕' }) });
+  tips: Object.freeze({ buttons: 'Click buttons', detach: 'Detach', 'kick-others': 'Kick others' }),
+  icons: Object.freeze({ detach: '⇤', 'kick-others': '✕' }),
+  // nf-md-logout and nf-md-account_remove, for a terminal whose font is a Nerd Font (overlay.nerdFont)
+  nerdIcons: Object.freeze({ detach: '\u{f0343}', 'kick-others': '\u{f0015}' }),
+  notes: Object.freeze({ detach: 'Leave it running', 'kick-others': 'Detach the others' }) });
 
 /**
  * ccs's keys with those of the add-ons that are on (src/addon/host.js's attachActions): their leader and the keys after it,
- * and their keys that act at once, and words and icons for the bar, beside ccs's own.
+ * and their keys that act at once, and words, icons and notes for the bar, beside ccs's own.
  * @param {{leader?: string, bindings?: Record<string, string>, direct?: Record<string, string>, tips?: Record<string, string>,
- *          icons?: Record<string, string>}|null} addons
+ *          icons?: Record<string, string>, nerdIcons?: Record<string, string>, notes?: Record<string, string>}|null} addons
  */
 function keysWith(addons) {
   if (!addons) return CCS_KEYS;
   return { ...CCS_KEYS, ...(addons.leader ? { leader: addons.leader, bindings: addons.bindings || {} } : {}),
     direct: { ...CCS_KEYS.direct, ...addons.direct }, tips: { ...CCS_KEYS.tips, ...addons.tips },
-    icons: { ...CCS_KEYS.icons, ...addons.icons } };
+    icons: { ...CCS_KEYS.icons, ...addons.icons }, nerdIcons: { ...CCS_KEYS.nerdIcons, ...addons.nerdIcons },
+    notes: { ...CCS_KEYS.notes, ...addons.notes } };
 }
 
 /**

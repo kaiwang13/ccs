@@ -51,17 +51,20 @@ test('a terminal attaching is given the actions and keys of the add-ons that are
 });
 
 test('an add-on\'s keys that act at once go beside ccs\'s, with the words the bar says, and the configuration can name others', (t) => {
-  const dir = addons(t, { notes: { ...NOTES, direct: { 'M-n': 'open' }, tips: { open: 'notes' }, icons: { open: '✎' } } });
+  const dir = addons(t, { notes: { ...NOTES, direct: { 'M-n': 'open' }, tips: { open: 'notes' }, icons: { open: '✎' }, nerdIcons: { open: '\u{f03eb}' }, notes: { open: 'Take a note' } } });
   const on = attachActions({ addons: { leader: 'C-]', notes: { enabled: true } } }, dir);
-  assert.deepEqual(on.keys, { leader: 'C-]', bindings: { n: 'notes.open' }, direct: { 'M-n': 'notes.open' }, tips: { 'notes.open': 'notes' }, icons: { 'notes.open': '✎' } });
+  assert.deepEqual(on.keys, { leader: 'C-]', bindings: { n: 'notes.open' }, direct: { 'M-n': 'notes.open' }, tips: { 'notes.open': 'notes' }, icons: { 'notes.open': '✎' }, nerdIcons: { 'notes.open': '\u{f03eb}' }, notes: { 'notes.open': 'Take a note' } });
   const keys = keysWith(on.keys);
   assert.deepEqual(keys.direct, { ...CCS_KEYS.direct, 'M-n': 'notes.open' }, 'ccs\'s own keys stay');
   assert.deepEqual(Object.keys(keys.tips), ['buttons', 'detach', 'kick-others', 'notes.open'], 'how to click them comes first, then how to detach');
   assert.deepEqual(keys.icons, { ...CCS_KEYS.icons, 'notes.open': '✎' });
+  assert.deepEqual(keys.nerdIcons, { ...CCS_KEYS.nerdIcons, 'notes.open': '\u{f03eb}' });
+  assert.deepEqual(keys.notes, { ...CCS_KEYS.notes, 'notes.open': 'Take a note' });
   const own = attachActions({ addons: { leader: null, notes: { enabled: true, direct: { 'M-o': 'open', 'M-z': 'nothing' } } } }, dir);
-  assert.deepEqual(own.keys, { direct: { 'M-o': 'notes.open' }, tips: { 'notes.open': 'notes' }, icons: { 'notes.open': '✎' } }, 'no leader, and still keys');
+  assert.deepEqual(own.keys, { direct: { 'M-o': 'notes.open' }, tips: { 'notes.open': 'notes' }, icons: { 'notes.open': '✎' }, nerdIcons: { 'notes.open': '\u{f03eb}' }, notes: { 'notes.open': 'Take a note' } }, 'no leader, and still keys');
   assert.equal(manifests(addons(t, { bad: { ...NOTES, name: 'bad', direct: { 'M-b': 'missing' } } })).length, 0, 'a key for no action');
   assert.equal(manifests(addons(t, { bad: { ...NOTES, name: 'bad', icons: { missing: '✎' } } })).length, 0, 'an icon for no action');
+  assert.equal(manifests(addons(t, { bad: { ...NOTES, name: 'bad', notes: { missing: 'x' } } })).length, 0, 'a note for no action');
 });
 
 test('a command of an add-on that is on runs it; of one that is off says which; of none is nobody\'s', (t) => {

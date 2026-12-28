@@ -60,8 +60,9 @@ const DEFAULTS = deepFreeze({
   history: { keep: true },
   // bar: a bar on a terminal's last row says ccs, the session, who is attached, how to detach, and the date and time in
   // env.timezone; the session scrolls above it, into the terminal's own scrollback. dayLines: each new day starts with a line
-  // saying so. (watermark, the faint picture the bar replaced, is still accepted and does nothing.)
-  overlay: { bar: true, dayLines: true },
+  // saying so. nerdFont: your terminals' font is a Nerd Font, so the bar's buttons have its icons and round ends; a terminal has
+  // them from when it attaches. (watermark, the faint picture the bar replaced, is still accepted and does nothing.)
+  overlay: { bar: true, dayLines: true, nerdFont: false },
   // src/common/proxy.js: a URL, 'none', or null (keep the shell's). `ccs proxy` edits these.
   proxy: { session: null, feishu: null, noProxy: null },
   // Claude's UI does not survive a narrow terminal or a resize storm, and a shared session should not jump about. A
@@ -139,6 +140,7 @@ const LEAVES = {
   'overlay.bar': bool,
   'overlay.watermark': bool,
   'overlay.dayLines': bool,
+  'overlay.nerdFont': bool,
   'proxy.session': isProxySetting,
   // The Feishu SDK speaks only http(s) proxies.
   'proxy.feishu': (v) => v === null || v === 'none' || (isProxyUrl(v) && /^https?:/.test(v)),

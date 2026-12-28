@@ -37,7 +37,7 @@ const barSays = (term, re) => waitFor(async () => re.test(await bar(term)), 3000
 /** The buttons take the mouse. @param {any} term */
 async function interactive(term) {
   term.write('\x1bm');
-  await barSays(term, / ▐Esc to exit▌ ▐/);
+  await barSays(term, / [ \ue0b6]Esc ✕[ \ue0b4] [ \ue0b6]/);
   await waitFor(() => mouseOf(term) === 'any', 5000, 'the terminal to report the mouse, moves too');
 }
 
@@ -61,10 +61,10 @@ test('the bar is of buttons, which light up and are clicked where they are once 
   assert.equal(created.code, 0, created.stderr);
   const id = JSON.parse((await runCcs(ctx, ['ls', '--json'])).stdout)[0].id;
   const term = attachIn(t, ctx, 'cx');
-  await barSays(term, /^▐ ccs ▌ cx · \w{3} \d+ \w{3} \d\d:\d\d {2,}Alt\+M to click ▸ ▐⇤ Detach \^Z▌ *$/);
+  await barSays(term, /^ ccs {2}cx · \w{3} \d+ \w{3} \d\d:\d\d {2,}Click buttons {2}Alt\+M {3}⇤ Detach \^Z *$/);
   const other = await connectVirtualClient({ sockPath: ctx.paths.ctlSock(id), cols: COLS, rows: ROWS, label: 'ssh pts/91' });
   t.after(() => other.close());
-  await barSays(term, / {2}Alt\+M to click ▸ ▐⇤ Detach \^Z▌▐✕ Kick others Alt\+K▌ *$/);
+  await barSays(term, / {2}Click buttons {2}Alt\+M {3}⇤ Detach \^Z▕ ✕ Kick others Alt\+K *$/);
   const above = (await term.screen()).slice(0, -1);
   assert.match(above.join('\n'), /Fake Codex/);
   assert.equal(mouseOf(term), 'none');
@@ -72,14 +72,18 @@ test('the bar is of buttons, which light up and are clicked where they are once 
   await interactive(term);
   assert.deepEqual((await term.screen()).slice(0, -1), above, 'nothing but the bar has changed');
   const kick = await button(term, 'Kick others');
+  const detach = await button(term, 'Detach');
+  await waitFor(() => kick.colour() === detach.colour(), 5000, 'the light that goes over the buttons to be past these two');
   const rest = kick.colour();
   term.write(`\x1b[<35;${kick.at}M`);
   await waitFor(() => kick.colour() !== rest, 5000, 'the button under the mouse to light up');
+  await barSays(term, /^ ccs {2}Alt\+K {2}Detach the others {2,}Esc ✕ /);
   term.write('\x1b[<35;3;3M');
   await waitFor(() => kick.colour() === rest, 5000, 'and no longer once the mouse has moved off');
   await click(term, 'Kick others');
   assert.equal((await other.waitForBye(5000)).reason, 'KICKED');
-  await barSays(term, /^▐ ccs ▌ cx · \w{3} \d+ \w{3} \d\d:\d\d {2,}Alt\+M to click ▸ ▐⇤ Detach \^Z▌ *$/);
+  await barSays(term, /^ ccs {2}✓ Detached 1 terminal {2}/);
+  await barSays(term, /^ ccs {2}cx · \w{3} \d+ \w{3} \d\d:\d\d {2,}Click buttons {2}Alt\+M {3}⇤ Detach \^Z *$/);
   assert.equal(mouseOf(term), 'none', 'the terminal\'s own again');
 
   await interactive(term);
@@ -89,11 +93,11 @@ test('the bar is of buttons, which light up and are clicked where they are once 
   assert.equal(mouseOf(term), 'none');
 });
 
-test('on a Claude session too, where typing still reaches Claude, Esc or a click on its button ends it, and an add-on\'s button is lent the terminal', { timeout: 120000, skip }, async (t) => {
+test('on a Claude session too, where typing still reaches Claude, Esc or a click on its button ends it, an add-on\'s button is lent the terminal, and with a Nerd Font they have its icons and round ends', { timeout: 120000, skip }, async (t) => {
   const api = await startFakeOpenAI({ reply: (text) => `EN(${text})` });
   t.after(() => api.close());
   const ctx = makeCcsEnv(t, {
-    config: { addons: { translate: { enabled: true, provider: { baseUrl: api.baseUrl, model: 'm', apiKeyEnv: 'TRANSLATE_TEST_KEY' } } } },
+    config: { overlay: { nerdFont: true }, addons: { translate: { enabled: true, provider: { baseUrl: api.baseUrl, model: 'm', apiKeyEnv: 'TRANSLATE_TEST_KEY' } } } },
     env: { TRANSLATE_TEST_KEY: 'k1' },
   });
   assert.equal((await runCcs(ctx, ['new', 'tr', '--no-attach'])).code, 0);
@@ -102,10 +106,10 @@ test('on a Claude session too, where typing still reaches Claude, Esc or a click
   term.write('hello\r');
   await term.waitText(/RECEIVED: hello/, 10000);
   const before = await term.screen();
-  const stops = { Esc: async () => term.write('\x1b'), 'a click on its button': () => click(term, 'Esc to exit') };
+  const stops = { Esc: async () => term.write('\x1b'), 'a click on its button': () => click(term, 'Esc ✕') };
   for (const [what, stop] of Object.entries(stops)) {
     await interactive(term);
-    assert.match(await bar(term), /▐⇤ Detach \^Z▌ ▐⇄ English Alt\+G▌▐✎ Pad Alt\+E▌▐◉ Read Alt\+R▌▐≡ Full reply Alt\+A▌/);
+    assert.match(await bar(term), /\ue0b6\u{f0343} Detach \^Z\ue0b4 \ue0b6\u{f05ca} English Alt\+G▕ \u{f03eb} Pad Alt\+E▕ \u{f14f7} Read Alt\+R▕ \u{f0369} Full reply Alt\+A\ue0b4/u);
     await stop();
     await waitFor(() => mouseOf(term) === 'none', 5000, `${what} to give the mouse back to the terminal`);
     await waitFor(async () => (await term.screen()).join('\n') === before.join('\n'), 5000, 'the screen to be as it was');

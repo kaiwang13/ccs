@@ -435,10 +435,18 @@ $ ccs view api --at '2026-11-01 16:40'
 
 The bar on your terminal's last row says ccs, the session's name and the time in the sessions' time zone, and has a button for
 each key: detach, kick others while another terminal is attached, and those of the add-ons that are on. Press **Alt+M** and they
-can be clicked: each lights up under the mouse, its key shows where the time was, and a click does what the key does. The session
-goes on above, and what you type still reaches the agent. A click on a button or above the bar, Esc or Alt+M ends it. The buttons
-cannot always be clickable, because a terminal that reports the mouse to a program no longer selects or scrolls by itself. A wide
-terminal also has the date, and each key on its button.
+can be clicked: the one under the mouse lights up, the left of the bar says its key and, where there is room, what it does, and a
+click does what the key does (after Kick others, or Alt+K, it says how many terminals were detached). The session goes on above, and what you type still reaches the agent. A click on a button or above
+the bar, Esc or Alt+M ends it. The buttons cannot always be clickable, because a terminal that reports the mouse to a program no
+longer selects or scrolls by itself. A wide terminal also has the date, and each key on its button.
+
+If your terminal's font is a [Nerd Font](https://www.nerdfonts.com), `{ "overlay": { "nerdFont": true } }` gives the buttons
+proper icons and round ends, from the next time you attach. To see whether it is one, run this: it should print a pencil in a
+pill, not boxes.
+
+```bash
+printf '\033[38;5;37m\356\202\266\033[48;5;37;38;5;234m\363\260\217\253 ccs\033[0;38;5;37m\356\202\264\033[0m\n'
+```
 
 The session scrolls above the bar, into your terminal's own scrollback, and the bar never reaches the scrollback or the
 history. Claude keeps its last row empty, so in a Claude session the bar is on that row, and Claude has every row of the

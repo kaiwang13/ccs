@@ -140,12 +140,12 @@ test('the bar has a button for Alt+K while another terminal is attached, and no 
   assert.equal(created.code, 0, created.stderr);
   const bar = async (term) => (await term.screen()).at(-1) || '';
   const mine = attachIn(t, ctx, 'cx');
-  await waitFor(async () => /▐⇤ Detach/.test(await bar(mine)), 30000, 'the bar');
+  await waitFor(async () => /⇤ Detach/.test(await bar(mine)), 30000, 'the bar');
   assert.doesNotMatch(await bar(mine), /Kick/, 'nobody else is there');
   const other = attachIn(t, ctx, 'cx');
-  await waitFor(async () => /▐⇤ Detach(?: \^Z)?▌▐✕ Kick others/.test(await bar(mine)), 30000, 'the bar to have the button');
+  await waitFor(async () => /⇤ Detach(?: \^Z)?▕ ✕ Kick others/.test(await bar(mine)), 30000, 'the bar to have the button');
   mine.write('\x1bk');
   assert.equal((await other.exited).exitCode, 0);
   assert.match((await other.lines()).join('\n'), /── ccs · detached from cx \d\d:\d\d by \S+ \S+ · still running · ccs a cx ──/);
-  await waitFor(async () => /▐⇤ Detach/.test(await bar(mine)) && !/Kick/.test(await bar(mine)), 10000, 'the button to go');
+  await waitFor(async () => /⇤ Detach/.test(await bar(mine)) && !/Kick/.test(await bar(mine)), 10000, 'the button to go');
 });
