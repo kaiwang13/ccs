@@ -101,7 +101,11 @@ class HostedSession {
   /** The last word, which the session waits for: once it has gone, the record must say so. @param {{lastExit: any}} e */
   _stopped({ lastExit }) {
     const c = this.controller;
-    if (c.record) c.record = { ...c.record, lifecycle: 'STOPPED', restarts: { ...c.record.restarts, lastExit } };
+    if (c.record) {
+      // a terminal it still had leaves with it
+      const left = (c.record.clients || []).length ? { clients: [], lastDetachedAt: new Date().toISOString() } : {};
+      c.record = { ...c.record, ...left, lifecycle: 'STOPPED', restarts: { ...c.record.restarts, lastExit } };
+    }
     this.flush().finally(() => {
       this.client.recorded().catch(() => {}).finally(() => { this.dispose(); this.onStopped(); });
     });

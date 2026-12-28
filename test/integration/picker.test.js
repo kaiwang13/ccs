@@ -25,8 +25,10 @@ test('picker: lists sessions on the alternate screen, moves, cancels prompts, qu
   const term = picker(t, ctx);
   await term.waitText(/2 sessions/, 15000);
   assert.equal(term.term.buffer.active.type, 'alternate');
-  await term.waitText(/▸ ○ alpha +stopped · ⏎ resumes/, 5000);
+  await term.waitText(/▸ ○ beta +not started · ccs a beta/, 5000);                                // as ls has them: the newest first, as neither has had a terminal
   term.write('\x1b[B');
+  await term.waitText(/▸ ○ alpha +stopped · ⏎ resumes/, 5000);
+  term.write('\x1b[A');
   await term.waitText(/▸ ○ beta +not started · ccs a beta/, 5000);
   term.write('s');
   await term.waitText(/'beta' is not running/, 5000);

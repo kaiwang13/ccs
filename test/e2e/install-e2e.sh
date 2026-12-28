@@ -100,6 +100,9 @@ if sh "$INSTALLER" update >"$PREFIX/update.log" 2>&1; then pass "update exited 0
 [ -x "$WRAPPER" ] && pass "wrapper still present after update" || bad "wrapper lost during update"
 grep -q "Feishu" "$PREFIX/update.log" && bad "update touched Feishu although the add-on was never enabled" || pass "update leaves the Feishu add-on alone when it is not enabled"
 
+if sh "$INSTALLER" update --hot >"$PREFIX/hot.log" 2>&1; then pass "update --hot exited 0"; else bad "update --hot failed"; tail -15 "$PREFIX/hot.log"; fi
+if sh "$INSTALLER" update --cold >"$PREFIX/cold.log" 2>&1; then bad "update took an option there is not"; else pass "update refuses an option there is not"; fi
+
 # The connector is not started at boot, so "not running" must not be read as "never set up": an enabled add-on whose
 # connector is down (a reboot) still has to be started by the update. Setup itself is skipped — it needs a QR code —
 # so the start fails for want of config.json, which is enough to prove the attempt.

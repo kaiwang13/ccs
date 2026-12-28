@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
-const { statusView, claudeStatusView, sessionRow, collectSessions, formatTable, formatAge, tildify, codexActivityText, blockedHint } = require('../../src/cli/ls.js');
+const { byLastUse, detachedText, statusView, claudeStatusView, sessionRow, collectSessions, formatTable, formatAge, tildify, codexActivityText, blockedHint } = require('../../src/cli/ls.js');
 const { parseArgs, UsageError } = require('../../src/cli/args.js');
 const { tryLock } = require('nmux/platform/locks');
 const { REQUIRED_COLUMNS } = require('../../src/codex/threads.js');
@@ -73,7 +73,20 @@ test('formatTable, formatAge, tildify', () => {
   assert.equal(formatTable([]), 'no sessions · ccs new [NAME] creates one\n');
   const out = formatTable([{ name: 'cnv', glyph: '!', text: 'needs you · permission', live: true, clients: 2, ageMs: 7200e3, cwd: '/home/u/p' }], { home: '/home/u' });
   // Task 10 added a TYPE column between NAME and STATUS (defaulting to 'claude' when a row has no agent).
-  assert.match(out, /^! cnv +claude +needs you · permission +2 clients +2h +~\/p$/m);
+  assert.match(out, /^! cnv +claude +needs you · permission +2 clients +attached +2h +~\/p$/m);
+});
+
+test('sessions are listed by when their last terminal left: attached, then the latest left, and one never attached is as old as itself', () => {
+  const at = (/** @type {string} */ name, /** @type {number} */ clients, /** @type {string|null} */ lastDetachedAt, createdAt = '2026-12-01T00:00:00.000Z') => ({ name, clients, lastDetachedAt, createdAt });
+  const rows = [at('old', 0, '2026-12-02T00:00:00.000Z'), at('fresh', 0, null, '2026-12-05T00:00:00.000Z'), at('b', 1, null), at('late', 0, '2026-12-06T00:00:00.000Z'), at('a', 2, '2026-12-03T00:00:00.000Z'), at('never', 0, null), at('none', 0, null, /** @type {any} */ (null))];
+  assert.deepEqual(rows.sort(byLastUse).map((r) => r.name), ['a', 'b', 'late', 'fresh', 'old', 'never', 'none']);
+  assert.equal(detachedText({ clients: 1, detachedMs: 5000 }), 'attached');
+  assert.equal(detachedText({ clients: 0, detachedMs: 5000 }), '5s ago');
+  assert.equal(detachedText({ clients: 0, detachedMs: null }), '–');
+  const rec = { id: 'a', intent: { nameAtCreate: 'n', cwd: '/', desired: 'running' }, state: { lifecycle: 'RUNNING', lastDetachedAt: '2026-12-01T00:00:00.000Z' } };
+  assert.equal(sessionRow({ id: 'a', rec, live: false, status: null, nowMs: Date.parse('2026-12-01T01:00:00Z') }).detachedMs, 3600e3);
+  assert.equal(sessionRow({ id: 'a', rec, live: true, status: { lastDetachedAt: '2026-12-02T00:00:00.000Z', clients: [] } }).lastDetachedAt, '2026-12-02T00:00:00.000Z', 'the session knows of a later one');
+  assert.equal(sessionRow({ id: 'a', rec, live: true, status: { lastDetachedAt: null, clients: [] } }).lastDetachedAt, '2026-12-01T00:00:00.000Z', 'or of none since it started');
 });
 
 test('formatTable truncates over-width names so columns stay aligned (NAME_RE allows up to 40 chars, nameW caps at 24)', () => {

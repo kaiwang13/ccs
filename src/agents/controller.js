@@ -366,13 +366,14 @@ class AgentController {
 
   // ---------------------------------------------------------------------------------------------------- reporting
   /** The session's own record, and state.json as the registry reads it. @param {any} record */
-  persisted({ id, child, attrs, restarts, census, ...doc }) {
+  persisted({ id, child, attrs, restarts, census, lastDetachedAt, ...doc }) {
     void attrs;
     const lastExit = restarts && restarts.lastExit ? { ...restarts.lastExit, ...(this.exitCause ? { cause: this.exitCause } : {}) } : null;
     return { ...doc, schema: 'ccs.state/1', ccsId: id,
       claude: child ? { ...child, version: this.spec.claude.version } : null,
       census: { ...census, ...this.census }, restarts: { attributed: this.attributed, lastExit },
       observed: this.observed, lastName: this.session.name, lastBridgeSessionId: this.lastBridgeSessionId,
+      ...(lastDetachedAt ? { lastDetachedAt } : {}),                                          // a server from before it was kept has none
       ...(this.lastSessionId ? { lastSessionId: this.lastSessionId } : {}) };                 // not knowing it now is no reason to forget it
   }
 

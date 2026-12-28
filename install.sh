@@ -14,6 +14,7 @@
 #   cd ~/src/ccs
 #   CCS_REPO="$PWD" sh install.sh
 #   CCS_REPO="$PWD" sh install.sh update
+#   CCS_REPO="$PWD" sh install.sh update --hot   # running sessions go on, their agents undisturbed
 #
 #   sh install.sh uninstall
 #
@@ -26,7 +27,8 @@
 #   ~/.local/bin/ccs                           the wrapper on your PATH
 #
 # Your sessions live in ~/.local/state/ccs and are NEVER touched by install or update: an update stops
-# the running ones, swaps the symlink, and starts exactly those again, resuming each conversation.
+# the running ones, swaps the symlink, and starts exactly those again, resuming each conversation. With --hot it
+# stops none: it swaps the symlink and has each go on under the new version (ccs reload).
 set -eu
 
 REPO="${CCS_REPO:-https://github.com/kaiwang13/ccs.git}"
@@ -266,6 +268,8 @@ cmd_install() {
 }
 
 cmd_update() {
+  _hot=""
+  case "${1:-}" in "") ;; --hot) _hot=1 ;; *) die "unknown option '$1' for update (there is --hot)" ;; esac
   check_prereqs
   [ -e "$ROOT/current" ] || die "no install found at $ROOT — run install first"
   _old=$(readlink -f "$ROOT/current")
@@ -290,7 +294,9 @@ cmd_update() {
   fi
 
   _live=$(running_sessions)
-  if [ -n "$_live" ]; then
+  if [ -n "$_live" ] && [ -n "$_hot" ]; then
+    say "leaving $(printf '%s\n' "$_live" | wc -l | tr -d ' ') running session(s) as they are"
+  elif [ -n "$_live" ]; then
     say "stopping $(printf '%s\n' "$_live" | wc -l | tr -d ' ') running session(s); conversations are kept"
     printf '%s\n' "$_live" | while IFS= read -r n; do [ -n "$n" ] && { say "  stop $n"; "$WRAPPER" stop "$n" >/dev/null || warn "  '$n' did not stop cleanly — check 'ccs ls'"; }; done
   else
@@ -301,7 +307,9 @@ cmd_update() {
   write_wrapper
   say "switched to $(basename "$RELEASE")"
 
-  if [ -n "$_live" ]; then
+  if [ -n "$_live" ] && [ -n "$_hot" ]; then
+    "$WRAPPER" reload --all || warn "  those named above go on under the old version — run 'ccs restart NAME' when it suits you"
+  elif [ -n "$_live" ]; then
     printf '%s\n' "$_live" | while IFS= read -r n; do [ -n "$n" ] && { say "  restart $n"; "$WRAPPER" restart "$n" >/dev/null || warn "  '$n' did not restart — run 'ccs restart $n'"; }; done
   fi
   if [ -n "$_feishu" ]; then
@@ -335,14 +343,15 @@ cmd_uninstall() {
 
 case "${1:-install}" in
   install)   cmd_install ;;
-  update)    cmd_update ;;
+  update)    shift; cmd_update "${1:-}" ;;
   uninstall) shift 2>/dev/null || true; cmd_uninstall "${1:-}" ;;
   -h|--help|help)
     cat <<EOF
-usage: install.sh [install|update|uninstall [--purge]]
+usage: install.sh [install|update [--hot]|uninstall [--purge]]
 
   install     install a release package (or build from source) and put a 'ccs' wrapper on your PATH
-  update      get the new version first, then stop running sessions, switch, and start them again
+  update      get the new version first, then stop running sessions, switch, and start them again;
+              with --hot, switch, and have running sessions go on under it, their agents undisturbed
   uninstall   remove the install; session records are kept unless --purge
 
 release package: CCS_VERSION (tag, default latest) CCS_PACKAGE (file or URL) CCS_RELEASES_URL

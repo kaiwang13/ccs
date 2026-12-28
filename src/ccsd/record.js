@@ -21,7 +21,8 @@ async function settleRecord(paths, registry, id) {
   try { own = JSON.parse(fs.readFileSync(path.join(paths.sessionDir(id), 'state.json'), 'utf8')); } catch { /* none was kept */ }
   const lifecycle = own && FINAL.has(own.lifecycle) ? own.lifecycle : 'EXITED';
   const lastExit = own && own.restarts && own.restarts.lastExit;
-  await registry.writeState(id, { ...st, lifecycle, lifecycleSince: new Date().toISOString(), restarts: { ...st.restarts, ...(lastExit ? { lastExit } : {}) } });
+  const left = own && own.lastDetachedAt ? { lastDetachedAt: own.lastDetachedAt } : {};
+  await registry.writeState(id, { ...st, ...left, lifecycle, lifecycleSince: new Date().toISOString(), restarts: { ...st.restarts, ...(lastExit ? { lastExit } : {}) } });
 }
 
 module.exports = { settleRecord };

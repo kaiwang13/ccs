@@ -96,6 +96,7 @@ function resolvePaths(env = process.env) {
     sessionsStateDir,
     intentFile: (id) => path.join(sessionsStateDir, segment('session id', id), 'intent.json'),
     stateFile: (id) => path.join(sessionsStateDir, segment('session id', id), 'state.json'),
+    fontsFile: path.join(stateDir, 'fonts.json'),
     backupsDir: path.join(stateDir, 'backups', 'claude.json'),
     configFile: path.resolve(env.CCS_CONFIG || path.join(home, '.config', 'ccs', 'config.json')),
     claudeHome,

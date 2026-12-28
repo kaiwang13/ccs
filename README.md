@@ -148,6 +148,13 @@ changes nothing; then it stops the sessions that
 were running, switches the `current` symlink, and starts exactly those again with `--resume`, so each
 conversation continues where it was.
 
+**With `--hot`, nothing stops** (`sh install.sh update --hot`, or `… | sh -s update --hot`). A session is an agent, held by a small
+process that does nothing else, and a server that draws, keeps the history and speaks to the terminals. Only the server is
+replaced, by the new version's, in about a second; the agent goes on with what it was doing, and attached terminals come back
+by themselves. `ccs reload NAME|--all` does this for sessions still under an older version. If a new server does not come up, the
+session goes on under the old one. What it cannot change until `ccs restart`: how the agent was started, and the small process
+itself. A terminal that was attached has new keys once you detach and attach again.
+
 Releases are immutable directories, so rolling back is one symlink:
 
 ```bash
@@ -240,11 +247,13 @@ other terminal and keeps yours. **Alt+M** lets you click these on the bar at the
 | `ccs`                                                                                             | Session picker on a TTY (↑↓ move, ⏎ attach, `n` new, `s` stop, `q` quit); `ccs ls` otherwise                                                |
 | `ccs new [NAME] [--cwd DIR] [--no-attach] [--agent claude\|codex] [--resume ID] [-- --model opus]` | Create a session and attach. `--agent` defaults to `claude` (or `config.defaultAgent`)                                                           |
 | `ccs a\|attach [NAME] [--shrink] [--allow-setup]`                                                  | Attach; starts a stopped session first                                                                                                                 |
-| `ccs ls [--json]`                                                                                 | List sessions — a `TYPE` column shows `claude` or `codex`                                                                                       |
+| `ccs ls [--json]`                                                                                 | List sessions, the last used first: those with a terminal attached, then by when the last one left (`DETACHED`). A `TYPE` column shows `claude` or `codex` |
 | `ccs clients [NAME] [--json]`                                                                     | The terminals attached to a session: id, terminal, size, how long attached, last typed. Without NAME: the session you are inside, or every running one |
 | `ccs kick [NAME] CLIENT…\|--others`                                                               | Detach those terminals (or, with `--others`, every one but yours). The session keeps running; a kicked terminal does not reconnect                   |
 | `ccs stop NAME\|--all`                                                                             | Stop cleanly — `/exit` when idle, then SIGTERM. `claude` is never force-killed                                                                    |
-| `ccs restart NAME`                                                                                | Stop and start again with `--resume`; clears `FAILED`/`BLOCKED`/`EXITED`                                                                       |
+| `ccs restart NAME\|--all`                                                                         | Stop and start again with `--resume`; clears `FAILED`/`BLOCKED`/`EXITED`. `--all`: every session but those stopped with `ccs stop` |
+| `ccs reload NAME\|--all`                                                                          | Put a running session under this version of ccs without stopping its agent: see [Update](#update) |
+| `ccs font [yes\|no]`                                                                              | Say whether this terminal's font has icons for the bar's buttons |
 | `ccs rm NAME`                                                                                     | Remove a stopped session. **Claude's transcript is kept**                                                                                        |
 | `ccs search PATTERN [NAME…] [--since T] [--until T] [-i] [--json]`                               | Every line any session printed that matches, ended sessions too: name, time, line number                                                               |
 | `ccs view NAME [--at T\|--row N\|--grep RE] [--times]`                                              | A session's whole history in `less`, opened at a time, a line number from `search`, or the first match                                             |
@@ -440,13 +449,12 @@ click does what the key does (after Kick others, or Alt+K, it says how many term
 the bar, Esc or Alt+M ends it. The buttons cannot always be clickable, because a terminal that reports the mouse to a program no
 longer selects or scrolls by itself. A wide terminal also has the date, and each key on its button.
 
-If your terminal's font is a [Nerd Font](https://www.nerdfonts.com), `{ "overlay": { "nerdFont": true } }` gives the buttons
-proper icons and round ends, from the next time you attach. To see whether it is one, run this: it should print a pencil in a
-pill, not boxes.
-
-```bash
-printf '\033[38;5;37m\356\202\266\033[48;5;37;38;5;234m\363\260\217\253 ccs\033[0;38;5;37m\356\202\264\033[0m\n'
-```
+Where a terminal's font is a [Nerd Font](https://www.nerdfonts.com), the buttons can have proper icons and round ends. No terminal
+can be asked whether it is one, and in one that is not they would be boxes, so ccs uses them only where it knows: in terminals
+that have them built in (Ghostty, WezTerm, kitty), and in those where you have said so. Run `ccs font` in one: it shows you an
+icon, asks whether you see it, and remembers that terminal by its name and the shape of its characters. The same terminal
+without the font, on another computer for example, looks different and has the plain bar. After changing the font or, for some
+fonts, the size of the text, run it again. `{ "overlay": { "nerdFont": true } }` (or `false`) is the same for every terminal instead.
 
 The session scrolls above the bar, into your terminal's own scrollback, and the bar never reaches the scrollback or the
 history. Claude keeps its last row empty, so in a Claude session the bar is on that row, and Claude has every row of the

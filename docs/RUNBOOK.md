@@ -45,9 +45,11 @@ exec /absolute/path/to/node /absolute/path/to/ccs/bin/ccs.js "$@"
 | `ccs` | Picker on a terminal (↑↓ move, ⏎ attach, `n` new, `s` stop, `q` quit); `ccs ls` otherwise |
 | `ccs new [NAME] [--cwd DIR] [--no-attach] [--agent claude\|codex] [-- --model opus]` | Create a session and attach. `--agent` defaults to `claude` (or `config.defaultAgent`) |
 | `ccs a [NAME]` | Attach; starts a stopped session first |
-| `ccs ls` / `ccs ls --json` | List sessions — `TYPE` column shows `claude` or `codex` |
+| `ccs ls` / `ccs ls --json` | List sessions, the last used first (attached, then by when the last terminal left) — `TYPE` column shows `claude` or `codex` |
 | `ccs stop NAME` / `ccs stop --all` | Stop cleanly (`/exit` when idle, then closing the terminal, then SIGTERM; the agent is never force-killed) |
-| `ccs restart NAME` | Stop and start again with `--resume`; also clears `FAILED`/`BLOCKED`/`EXITED` |
+| `ccs restart NAME` / `ccs restart --all` | Stop and start again with `--resume`; also clears `FAILED`/`BLOCKED`/`EXITED`. `--all` leaves those stopped with `ccs stop`, and the session it is run in |
+| `ccs reload NAME` / `ccs reload --all` | Replace a running session's server by this version's; the agent does not stop (`src/sessiond/takeover.js`). A failure leaves the session under the old one: see `log/<id>/sessiond.log` |
+| `ccs font` | Whether this terminal's font has the icons of the bar's buttons; kept in `~/.local/state/ccs/fonts.json` |
 | `ccs rm NAME` | Remove a stopped session from ccs (the agent's own transcript/thread is kept) |
 | `ccs doctor --lite` | Health checks — includes Codex's (absent Codex is `ok`, never a failure) |
 

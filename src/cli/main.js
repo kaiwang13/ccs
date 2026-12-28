@@ -17,10 +17,12 @@ const USAGE = `usage:
   ccs clients [NAME] [--json]           the terminals attached to a session
   ccs kick [NAME] CLIENT…|--others      detach those terminals, or all but yours (the session keeps running)
   ccs stop NAME|--all
-  ccs restart NAME
+  ccs restart NAME|--all
+  ccs reload NAME|--all                 this version of ccs under a running session, whose agent goes on
   ccs rm NAME
   ccs search PATTERN [NAME…] [--since T] [--until T] [-i] [--json]   in every kept history, ended sessions too
   ccs view NAME [--at T|--row N|--grep RE] [--times]   a session's history in a pager; T: 2026-11-01 14:00, 14:00, yesterday, 2h
+  ccs font [yes|no]                     whether this terminal's font has icons for the bar's buttons
   ccs doctor [--lite] [--accept-config]
   ccs proxy [default|session|feishu|no-proxy|check …]   see and change the proxies (ccs proxy help)
   ccs feishu setup|start|stop|status|disable   optional Feishu add-on (docs/feishu.md)
@@ -87,6 +89,8 @@ async function main(argv, io = {}) {
       case 'kick': return await require('./commands/kick.js').run(rest, ctx);
       case 'stop': return await require('./commands/stop.js').run(rest, ctx);
       case 'restart': return await require('./commands/restart.js').run(rest, ctx);
+      case 'reload': return await require('./commands/reload.js').run(rest, ctx);
+      case 'font': return await require('./commands/font.js').run(rest, ctx);
       case 'rm': return await require('./commands/rm.js').run(rest, ctx);
       case 'search': return await require('./commands/search.js').run(rest, ctx);
       case 'view': return await require('./commands/view.js').run(rest, ctx);

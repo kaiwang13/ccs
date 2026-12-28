@@ -1,0 +1,102 @@
+'use strict';
+// @ts-check
+/**
+ * `ccs reload`: another server under a session whose agent goes on. The agent is the same process before and after, everything it
+ * printed is still there, an attached terminal comes back by itself, and ccsd is this version's. A next server that does not
+ * start, or does and gives up, leaves the session under the one it had.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { controlRequest } = require('nmux/internal/wire/ctlclient');
+const { closeNfsWorker } = require('../../src/common/nfsworker.js');
+const { nmuxBin } = require('../../src/common/nmuxbin.js');
+const { lockFile } = require('../../src/ccsd/main.js');
+const { serverOf } = require('../../src/sessiond/takeover.js');
+const { makeCcsEnv, runCcs, waitFor, REPO } = require('../helpers/ccsenv.js');
+const { spawnInTerminal } = require('../helpers/ptyterm.js');
+
+test.after(() => closeNfsWorker());
+const skip = !nmuxBin(process.env) && 'no nmux binary: npm run nmux:build';
+
+/** @param {any} ctx @returns {Promise<any[]>} */
+const ls = async (ctx) => JSON.parse((await runCcs(ctx, ['ls', '--json'])).stdout);
+/** @param {any} ctx @param {string} name */
+const idOf = async (ctx, name) => (await ls(ctx)).find((/** @type {any} */ r) => r.name === name).id;
+/** @param {any} ctx @param {string} id */
+const status = async (ctx, id) => (await controlRequest(ctx.paths.ctlSock(id), 'STATUS', {}, { timeoutMs: 3000 })).data;
+/** @param {any} ctx */
+const ccsdPid = (ctx) => Number(fs.readFileSync(lockFile(ctx.paths), 'utf8').trim()) || null;
+/** The session under way, with its agent known. @param {any} ctx @param {string} id */
+const running = (ctx, id) => waitFor(async () => { const s = await status(ctx, id).catch(() => null); return s && s.lifecycle === 'RUNNING' && s.claude.pid && s; }, 20000, 'the session to run');
+
+test('a reloaded session has another server and the same agent, and the terminal attached to it goes on', { timeout: 120000, skip }, async (t) => {
+  const ctx = makeCcsEnv(t);
+  for (const name of ['one', 'two']) assert.equal((await runCcs(ctx, ['new', name, '--no-attach'])).code, 0);
+  const [one, two] = [await idOf(ctx, 'one'), await idOf(ctx, 'two')];
+  const [before, other] = [await running(ctx, one), await running(ctx, two)];
+  const [server, ccsd] = [serverOf(ctx.paths, one), ccsdPid(ctx)];
+  const term = spawnInTerminal({ file: process.execPath, args: [path.join(REPO, 'bin/ccs.js'), 'a', 'one'], env: ctx.env, cwd: ctx.work });
+  t.after(() => term.kill());
+  await term.waitText(/history line 40/, 30000);
+  term.write('first\r');
+  await term.waitText(/RECEIVED: first/, 30000);
+
+  const age = (await ls(ctx)).find((/** @type {any} */ r) => r.name === 'one').ageMs;
+  const r = await runCcs(ctx, ['reload', '--all']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /'one' runs on this version now; its agent never stopped/);
+  assert.match(r.stdout, /has the new keys and bar once you detach and attach again: one$/m);
+  const after = await running(ctx, one);
+  assert.equal(after.claude.pid, before.claude.pid, 'the agent is the same process');
+  assert.equal((await running(ctx, two)).claude.pid, other.claude.pid);
+  assert.notEqual(serverOf(ctx.paths, one), server, 'and its server another');
+  assert.equal((await ls(ctx)).find((/** @type {any} */ r) => r.name === 'one').lifecycle, 'RUNNING');
+  assert.ok((await ls(ctx)).find((/** @type {any} */ r) => r.name === 'one').ageMs >= age, 'as old as it was');
+  await waitFor(() => ccsdPid(ctx) && ccsdPid(ctx) !== ccsd, 10000, 'another ccsd');
+
+  term.write('second\r');
+  await term.waitText(/RECEIVED: second/, 20000);
+  const lines = (await term.lines()).join('\n');
+  assert.equal(lines.match(/RECEIVED: first/g)?.length, 1, 'what was there is there once');
+  await waitFor(async () => (await status(ctx, one)).claude.status, 15000, 'the new ccsd to have taken the session on');
+});
+
+test('a next server that does not start, or gives up, leaves the session under the one it had', { timeout: 120000, skip }, async (t) => {
+  const ctx = makeCcsEnv(t);
+  assert.equal((await runCcs(ctx, ['new', 'one', '--no-attach'])).code, 0);
+  const id = await idOf(ctx, 'one');
+  const before = await running(ctx, id);
+  const spec = path.join(ctx.paths.sessionDir(id), 'session.json');
+  const had = fs.readFileSync(spec, 'utf8');
+
+  const never = path.join(ctx.root, 'never');
+  fs.writeFileSync(never, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const server = serverOf(ctx.paths, id);
+  const a = await runCcs({ ...ctx, env: { ...ctx.env, CCS_NMUX_BIN: never } }, ['reload', 'one']);
+  assert.equal(a.code, 1);
+  assert.match(a.stderr, /'one' goes on under the version it had: its new server did not start/);
+  assert.equal(serverOf(ctx.paths, id), server, 'the old one was never told to go');
+
+  // it waits as a server does, and has gone by the time the session is its own
+  const givesUp = path.join(ctx.root, 'gives-up');
+  fs.writeFileSync(givesUp, '#!/bin/sh\nsleep 1\nexit 1\n', { mode: 0o755 });
+  const b = await runCcs({ ...ctx, env: { ...ctx.env, CCS_NMUX_BIN: givesUp } }, ['reload', 'one']);
+  assert.equal(b.code, 1);
+  assert.match(b.stderr, /its new server did not get on with it/);
+  const after = await running(ctx, id);
+  assert.equal(after.claude.pid, before.claude.pid, 'the agent never stopped');
+  assert.deepEqual(JSON.parse(fs.readFileSync(spec, 'utf8')), JSON.parse(had), 'and a server started from now on is the old one');
+});
+
+test('a session that is not running has nothing to reload', { timeout: 60000 }, async (t) => {
+  const ctx = makeCcsEnv(t);
+  assert.match((await runCcs(ctx, ['reload', '--all'])).stdout, /no running sessions/);
+  assert.equal((await runCcs(ctx, ['new', 'one', '--no-attach'])).code, 0);
+  assert.equal((await runCcs(ctx, ['stop', 'one'])).code, 0);
+  const r = await runCcs(ctx, ['reload', 'one']);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /'one' is not running, and starts on this version: ccs a one/);
+  assert.equal((await runCcs(ctx, ['reload'])).code, 2);
+});

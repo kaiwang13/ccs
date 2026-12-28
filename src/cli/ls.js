@@ -163,6 +163,8 @@ function sessionRow({ id, rec, live, status, nowMs = Date.now() }) {
     hasState: !!(state || status),
     stuckPid: (status && status.claude && status.claude.pid) || (state && state.claude && state.claude.pid) || null,
   });
+  // the session says it while it runs; what was written down outlives it, and the server before it
+  const lastDetachedAt = [status && status.lastDetachedAt, state && state.lastDetachedAt].filter(Boolean).sort().at(-1) || null;
   const since = (status && status.lifecycleSince) || (state && state.lifecycleSince) || (intent && intent.createdAt) || null;
   return {
     id, name, live, source: status ? 'ctl' : 'state', lifecycle,
@@ -172,7 +174,8 @@ function sessionRow({ id, rec, live, status, nowMs = Date.now() }) {
     cwd: intent ? intent.cwd : null, desired: intent ? intent.desired : null,
     agent: (intent && intent.agent) || DEFAULT_AGENT,
     sessionId: (state && state.lastSessionId) || null,
-    ageMs: since ? nowMs - Date.parse(since) : null, blocked, warnings: (status && status.warnings) || (state && state.warnings) || [],
+    ageMs: since ? nowMs - Date.parse(since) : null, lastDetachedAt, detachedMs: lastDetachedAt ? Math.max(0, nowMs - Date.parse(lastDetachedAt)) : null,
+    createdAt: (intent && intent.createdAt) || null, blocked, warnings: (status && status.warnings) || (state && state.warnings) || [],
   };
 }
 
@@ -186,6 +189,19 @@ function codexActivityText(updatedAtMs, nowMs) {
   if (mins < 60) return `active ${mins}m`;
   return 'idle';
 }
+
+/**
+ * The order sessions are listed in: those with a terminal attached, then by when the last one left, the latest first. One that
+ * never had any is as old as itself. @param {any} a @param {any} b
+ */
+function byLastUse(a, b) {
+  const at = (/** @type {any} */ r) => (r.clients > 0 ? Infinity : Date.parse(r.lastDetachedAt || r.createdAt || '') || 0);
+  const [x, y] = [at(a), at(b)];
+  return x === y ? a.name.localeCompare(b.name) : y > x ? 1 : -1;
+}
+
+/** When the last terminal left, for a person. @param {any} r */
+const detachedText = (r) => (r.clients > 0 ? 'attached' : r.detachedMs == null ? '–' : `${formatAge(r.detachedMs)} ago`);
 
 /**
  * @param {{paths: any, registry: any, statusTimeoutMs?: number}} a
@@ -229,7 +245,7 @@ async function collectSessions({ paths, registry, statusTimeoutMs = 2000 }) {
     // false-negative Task 13a fixed).
     if (r.live && r.lifecycle === 'RUNNING' && !r.blocked) r.text = codexActivityText(t.updatedAtMs, Date.now());
   }
-  rows.sort((a, b) => a.name.localeCompare(b.name));
+  rows.sort(byLastUse);
   return { rows, registryError };
 }
 
@@ -239,7 +255,7 @@ function formatTable(rows, { cols = 120, home = os.homedir() } = {}) {
   const nameW = Math.min(24, Math.max(4, ...rows.map((r) => r.name.length)));
   const typeW = Math.max(4, ...rows.map((r) => String(r.agent || 'claude').length));
   const statusW = 28;
-  const lines = [`  ${'NAME'.padEnd(nameW)}  ${'TYPE'.padEnd(typeW)}  ${'STATUS'.padEnd(statusW)}  ${'CLIENTS'.padEnd(9)}  ${'AGE'.padEnd(4)}  CWD`];
+  const lines = [`  ${'NAME'.padEnd(nameW)}  ${'TYPE'.padEnd(typeW)}  ${'STATUS'.padEnd(statusW)}  ${'CLIENTS'.padEnd(9)}  ${'DETACHED'.padEnd(8)}  ${'AGE'.padEnd(4)}  CWD`];
   for (const r of rows) {
     const clients = r.live ? (r.clients === 1 ? '1 client' : `${r.clients} clients`) : '–';
     // Every fixed-width column that has a column after it is truncated with a single-column ellipsis
@@ -250,7 +266,7 @@ function formatTable(rows, { cols = 120, home = os.homedir() } = {}) {
     const fit = (s, w) => (s.length > w ? `${s.slice(0, w - 1)}…` : s);
     const type = fit(String(r.agent || 'claude'), typeW);
     const status = String(r.text || '');
-    const line = `${r.glyph} ${fit(r.name, nameW).padEnd(nameW)}  ${type.padEnd(typeW)}  ${fit(status, statusW).padEnd(statusW)}  ${clients.padEnd(9)}  ${formatAge(r.ageMs).padEnd(4)}  ${tildify(r.cwd, home)}`;
+    const line = `${r.glyph} ${fit(r.name, nameW).padEnd(nameW)}  ${type.padEnd(typeW)}  ${fit(status, statusW).padEnd(statusW)}  ${clients.padEnd(9)}  ${detachedText(r).padEnd(8)}  ${formatAge(r.ageMs).padEnd(4)}  ${tildify(r.cwd, home)}`;
     lines.push(line.length > cols ? line.slice(0, cols) : line);
     if (status.length > statusW) {
       const cont = `    ${status}`;
@@ -260,4 +276,4 @@ function formatTable(rows, { cols = 120, home = os.homedir() } = {}) {
   return `${lines.join('\n')}\n`;
 }
 
-module.exports = { statusView, claudeStatusView, blockedHint, sessionRow, collectSessions, formatTable, formatAge, tildify, codexActivityText };
+module.exports = { byLastUse, detachedText, statusView, claudeStatusView, blockedHint, sessionRow, collectSessions, formatTable, formatAge, tildify, codexActivityText };

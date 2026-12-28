@@ -13,7 +13,7 @@ const { decodeInputToken } = require('nmux/vt/keys');
 const { realClock } = require('nmux/base/clock');
 const { recordName } = require('../common/registry.js');
 const { getAgent } = require('../agents/index.js');
-const { collectSessions, formatAge, tildify } = require('./ls.js');
+const { collectSessions, detachedText, formatAge, tildify } = require('./ls.js');
 const { stopAndWait, stopTimeoutMs, isLive } = require('./lifecycle.js');
 
 const KEYS = '↑↓ move  ⏎ attach  n new  s stop  q quit';
@@ -57,7 +57,7 @@ function renderPicker({ rows, selected, cols, height, host, version, message, ho
   while (lines.length < height - 3) lines.push('');
   lines.push(fit(` ${'─'.repeat(Math.max(0, cols - 2))}`, cols));
   const cur = rows[selected];
-  lines.push(fit(cur ? ` ${cur.name} · ${cur.id} · ${cur.lifecycle || 'not started'} · ${tildify(cur.cwd, home)}` : '', cols));
+  lines.push(fit(cur ? ` ${cur.name} · ${cur.id} · ${cur.lifecycle || 'not started'} · ${cur.clients > 0 ? 'attached · ' : cur.lastDetachedAt ? `detached ${detachedText(cur)} · ` : ''}${tildify(cur.cwd, home)}` : '', cols));
   lines.push(fit(` ${message}`, cols));
   return lines.slice(0, height);
 }

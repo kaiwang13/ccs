@@ -5,6 +5,7 @@
  * `nmux __attach` on this terminal with ccs's words, keys and configuration; without it, the nmux package's own client in this
  * process, given the same words as functions.
  */
+const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 const host = require('nmux/sdk');
 const { hhmm } = host;
@@ -66,15 +67,24 @@ const attachPrecheck = (io) => host.attachPrecheck(io, CCS_TEXT);
  * add-ons that are on add their actions, as the commands nmux runs with the terminal lent, and their keys. nmux's bar goes over
  * the session's own last row for an agent that leaves it empty, and below the session for any other.
  * @param {{sockPath: string, name: string, config: any, flags: {shrink?: boolean, allowSetup?: boolean, full?: boolean},
- *          agent?: string, addonsDir?: string}} a
+ *          agent?: string, addonsDir?: string, nerdFontIn?: string[]}} a
  */
-function attachSpec({ sockPath, name, config, flags, agent, addonsDir }) {
+function attachSpec({ sockPath, name, config, flags, agent, addonsDir, nerdFontIn = [] }) {
   const { size, clients, input } = config;
-  const overlay = config.overlay && { ...config.overlay, barRow: getAgent(agent).capabilities.emptyLastRow ? 'last' : 'below' };
+  const overlay = config.overlay && { ...config.overlay, barRow: getAgent(agent).capabilities.emptyLastRow ? 'last' : 'below',
+    ...(nerdFontIn.length ? { nerdFontIn } : {}) };
   const addons = attachActions(config, addonsDir);
   return { sock: sockPath, name, flags: { shrink: !!flags.shrink, allowSetup: !!flags.allowSetup, full: !!flags.full },
     config: { size, clients, input, overlay, keys: keysWith(addons.keys), ...(Object.keys(addons.actions).length ? { actions: addons.actions } : {}) },
     words: CCS_WORDS };
+}
+
+/** The terminals whose users have seen a Nerd Font's icons in them, by what they look like (`ccs font`). @param {any} paths @returns {string[]} */
+function iconsSeenIn(paths) {
+  try {
+    const { nerdFontIn } = JSON.parse(fs.readFileSync(paths.fontsFile, 'utf8'));
+    return Array.isArray(nerdFontIn) ? nerdFontIn.filter((l) => typeof l === 'string') : [];
+  } catch { return []; }
 }
 
 /**
@@ -102,8 +112,8 @@ function attachWith(bin, spec, io) {
 function attach({ paths, id, name, agent, flags = {}, io = {} }) {
   const config = loadConfig(paths.configFile);
   const bin = nmuxBin(io.env || process.env);
-  if (bin) return attachWith(bin, attachSpec({ sockPath: paths.ctlSock(id), name, config, flags, agent }), io);
+  if (bin) return attachWith(bin, attachSpec({ sockPath: paths.ctlSock(id), name, config, flags, agent, nerdFontIn: iconsSeenIn(paths) }), io);
   return host.attach({ sockPath: paths.ctlSock(id), name, config, flags, text: CCS_TEXT, keys: CCS_KEYS, io });
 }
 
-module.exports = { attach, attachPrecheck, attachSpec, detachLine, floorMessage, CCS_TEXT, CCS_KEYS };
+module.exports = { iconsSeenIn, attach, attachPrecheck, attachSpec, detachLine, floorMessage, CCS_TEXT, CCS_KEYS };
