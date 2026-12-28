@@ -9,7 +9,7 @@
 const { parseArgs, UsageError } = require('../args.js');
 const { resolveTarget } = require('../resolve.js');
 const { recordName } = require('../../common/registry.js');
-const { takeOver, replaceCcsd, hasHolder } = require('../../sessiond/takeover.js');
+const { hasOldClient, takeOver, replaceCcsd, hasHolder } = require('../../sessiond/takeover.js');
 
 /** @param {string[]} argv @param {any} ctx */
 async function run(argv, ctx) {
@@ -25,6 +25,8 @@ async function run(argv, ctx) {
   }
   if (!targets.length) { ctx.out.write('ccs: no running sessions\n'); return 0; }
 
+  // first, so that it is there for the sessions as they come: it is this version's that knows how
+  if (!(await replaceCcsd(ctx.paths, ctx.env))) ctx.err.write('ccs: the program that looks after the agents (ccsd) could not be replaced by this version\'s\n');
   let failed = 0;
   const attached = [];
   for (const rec of targets) {
@@ -32,16 +34,15 @@ async function run(argv, ctx) {
     const r = await takeOver({ paths: ctx.paths, config: ctx.config, rec, env: ctx.env }).catch((/** @type {Error} */ e) => ({ ok: false, clients: 0, why: e.message }));
     if (r.ok) {
       ctx.out.write(`ccs: '${name}' runs on this version now; its agent never stopped\n`);
-      if (r.clients) attached.push(name);
+      if (r.clients) attached.push({ name, id: rec.id, clients: r.clients });
     } else {
       failed++;
       ctx.err.write(`ccs: '${name}' goes on under the version it had: ${r.why}\n`);
     }
   }
-  if (failed < targets.length && !(await replaceCcsd(ctx.paths, ctx.env))) {
-    ctx.err.write('ccs: the program that looks after the agents (ccsd) is still the old one; it leaves with the last session\n');
-  }
-  if (attached.length) ctx.out.write(`ccs: a terminal attached with an older ccs has the new keys and bar once you detach and attach again: ${attached.join(', ')}\n`);
+  if (targets.length > 1) ctx.out.write(`ccs: ${targets.length - failed} of ${targets.length} sessions run on this version${failed ? ` · again for the rest: ccs reload --all` : ''}\n`);
+  const old = (await Promise.all(attached.map(async (a) => (await hasOldClient(ctx.paths, a.id, a.clients) ? a.name : null)))).filter(Boolean);
+  if (old.length) ctx.out.write(`ccs: a terminal attached with an older ccs has the new keys and bar once you detach and attach again: ${old.join(', ')}\n`);
   return failed ? 1 : 0;
 }
 

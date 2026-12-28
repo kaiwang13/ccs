@@ -13,6 +13,8 @@ const CCS_MESSAGES = Object.freeze({
   restarting: 'ccs is restarting; reconnecting',
   clientExit: "you ran /exit — the session keeps running for anyone else attached; 'ccs attach {name}' to rejoin",
   defaultKickedBy: 'ccs kick',
+  attachAgain: 'New version: Ctrl+Z, then ccs a {name}',
+  attachAgainShort: 'Attach again',
   kicked: "{who} — the session keeps running; 'ccs attach {name}' to rejoin",
   protoMismatch: "protocol {theirs} is not supported (this session speaks {ours}); re-attach after 'ccs restart {name}'",
   blocked: "session '{name}' is blocked ({code}); check 'ccs doctor', then: ccs restart {name}",

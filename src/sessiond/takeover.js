@@ -25,6 +25,7 @@ const NEXT_READY_MS = 300;
 const TAKEN_OVER_MS = 20000;
 const CCSD_LEAVES_MS = 5000;
 const POLL_MS = 50;
+const BACK_MS = 3000;
 /** Where a session is once a server has it in hand. */
 const IN_HAND = new Set(['RUNNING', 'SETUP_GATED', 'SUSPENDED', 'STARTING_SLOW']);
 /** And on its way there, for a moment. */
@@ -54,13 +55,13 @@ function serverOf(paths, id) {
   return w && isLocked(paths.sessiondLock(id)) && isSameProcess(w.pid, w.procStart) ? w.pid : null;
 }
 
-const agentPid = (/** @type {any} */ status) => (status && status.claude ? status.claude.pid : null);
+/** The agent's process, as the server has it from the holder: what ccsd says of it may come later. @param {any} status */
+const agentPid = (status) => (status && status.child ? status.child.pid : null);
 
 /**
  * @param {{paths: any, config: any, rec: any, env: Record<string, string|undefined>, waitMs?: number, serverEnv?: Record<string, string|undefined>}} a
  *   serverEnv: what the next server is started with, for tests
- * @returns {Promise<{ok: boolean, clients: number, why?: string}>} clients: how many terminals were attached with a client from before
- *   there was one that gives way to the next release's
+ * @returns {Promise<{ok: boolean, clients: number, why?: string}>} clients: how many terminals were attached
  */
 async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serverEnv }) {
   const id = rec.id;
@@ -95,7 +96,8 @@ async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serve
     while (Date.now() < deadline && !gone) {
       if (serverOf(paths, id) === next.pid) {
         const now = await statusOf(paths, id);
-        if (now && IN_HAND.has(now.lifecycle) && agentPid(now) === agentPid(before)) return { ok: true, clients: (before.clients || []).filter((/** @type {any} */ c) => !c.release).length };
+        // STARTING is one whose history is back and whose agent runs, which ccsd is still to say
+        if (now && (IN_HAND.has(now.lifecycle) || now.lifecycle === 'STARTING') && agentPid(now) !== null && agentPid(now) === agentPid(before)) return { ok: true, clients: (before.clients || []).length };
         if (now && now.lifecycle === 'BLOCKED') break;
       }
       await sleep(POLL_MS);
@@ -107,7 +109,8 @@ async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serve
 }
 
 /**
- * The one ccsd there is replaced by this version's, which takes on every session, those still under an older version too.
+ * The one ccsd there is replaced by this version's, which takes on every session, those still under an older version too. Should it
+ * not come up, a session's server starts the one of its own version again.
  * @param {any} paths @param {Record<string, string|undefined>} env @returns {Promise<boolean>} whether this version's is there now
  */
 async function replaceCcsd(paths, env) {
@@ -122,7 +125,26 @@ async function replaceCcsd(paths, env) {
   }
   const child = cp.spawn(process.execPath, [CCSD_MAIN], { detached: true, stdio: 'ignore', cwd: '/', env: { ...env, UV_THREADPOOL_SIZE: '16' } });
   child.unref();
-  return true;
+  const up = Date.now() + CCSD_LEAVES_MS;
+  while (!isRunning(paths) && Date.now() < up) await sleep(POLL_MS);
+  return isRunning(paths);
 }
 
-module.exports = { takeOver, replaceCcsd, hasHolder, serverOf };
+/**
+ * Whether a session that was taken over with this many terminals attached has one whose client is from before there was one that
+ * gives way to the next release's: they say what they are as they come back, which takes them a moment.
+ * @param {any} paths @param {string} id @param {number} clients @returns {Promise<boolean>}
+ */
+async function hasOldClient(paths, id, clients) {
+  const until = Date.now() + BACK_MS;
+  let there = [];
+  do {
+    const s = await statusOf(paths, id);
+    there = (s && s.clients) || [];
+    if (there.length >= clients) break;
+    await sleep(POLL_MS);
+  } while (Date.now() < until);
+  return there.some((/** @type {any} */ c) => !c.release);
+}
+
+module.exports = { hasOldClient, takeOver, replaceCcsd, hasHolder, serverOf };

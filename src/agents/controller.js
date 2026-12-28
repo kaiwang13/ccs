@@ -120,9 +120,13 @@ class AgentController {
     this._armScan();
   }
 
-  /** The one case _armStartTimers cannot reach: it ran during replay, before the session left RECOVERING. */
+  /**
+   * A server that took the session over has read its history back. What says that the agent runs came before that, while the
+   * session was RECOVERING: for one with no live status, that it is attached; for Claude, its session file, which is news only
+   * once, and an idle Claude does not write it again.
+   */
   onReplayed() {
-    if (this.setupKind === null && !this.agent.capabilities.liveStatus) this.session.setPhase('RUNNING');
+    if (this.setupKind === null && (!this.agent.capabilities.liveStatus || this.observed)) this.session.setPhase('RUNNING');
   }
 
   /** @param {any} l */

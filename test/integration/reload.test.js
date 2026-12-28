@@ -63,6 +63,23 @@ test('a reloaded session has another server and the same agent, and the terminal
   await waitFor(async () => (await status(ctx, one)).claude.status, 15000, 'the new ccsd to have taken the session on');
 });
 
+test('a session with a long history whose agent is idle is taken over too, and is running at once', { timeout: 120000, skip }, async (t) => {
+  // reading megabytes back takes the next server a while, in which ccsd hears of the agent's status and nothing changes it after
+  const ctx = makeCcsEnv(t, { echo: { historyLines: 400000 } });
+  assert.equal((await runCcs(ctx, ['new', 'one', '--no-attach'])).code, 0);
+  const id = await idOf(ctx, 'one');
+  const before = await running(ctx, id);
+  await waitFor(async () => (await status(ctx, id)).parsedBytes > 6e6, 60000, 'the history to be there');
+  for (let i = 0; i < 4; i++) {
+    const server = serverOf(ctx.paths, id);
+    const r = await runCcs(ctx, ['reload', 'one']);
+    assert.equal(r.code, 0, `${i}: ${r.stderr}`);
+    assert.notEqual(serverOf(ctx.paths, id), server);
+    await waitFor(async () => (await status(ctx, id)).lifecycle === 'RUNNING', 5000, 'the session to be running, with nobody typing at it');
+  }
+  assert.equal((await status(ctx, id)).child.pid, before.child.pid);
+});
+
 test('a next server that does not start, or gives up, leaves the session under the one it had', { timeout: 120000, skip }, async (t) => {
   const ctx = makeCcsEnv(t);
   assert.equal((await runCcs(ctx, ['new', 'one', '--no-attach'])).code, 0);
