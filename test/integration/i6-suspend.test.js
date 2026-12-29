@@ -39,7 +39,8 @@ test('I6: a child owning the terminal in cooked mode (foreground pgrp ≠ claude
   a.send('/child-cooked 3000\r');
   await waitFor(() => { const l = e.s.controller.suspendNet && e.s.controller.suspendNet.lflag; return l && l.icanon && !l.fgIsChild; }, { timeoutMs: 5000, what: 'child holds the terminal in cooked mode' });
   await sleep(3500);
-  assert.deepEqual(lifecycles, []);
+  // as above, that it runs may yet be heard, once and first; a gate would be SUSPENDED
+  assert.deepEqual(lifecycles[0] === 'RUNNING' ? lifecycles.slice(1) : lifecycles, []);
   assert.equal(e.record().signals.filter((/** @type {any} */ s) => s.sig === 'SIGCONT').length, 0);
   assert.equal(a.notices.some((n) => n.code === 'COOKED_UNCONFIRMED' || n.code === 'SUSPEND_STUCK'), false);
   await waitFor(() => { const l = e.s.controller.suspendNet && e.s.controller.suspendNet.lflag; return l && !l.icanon && l.fgIsChild; }, { timeoutMs: 5000, what: 'claude back in raw mode' });
