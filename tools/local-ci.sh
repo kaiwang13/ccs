@@ -6,6 +6,9 @@
 #   tools/local-ci.sh REV             test a commit exactly as committed (in a temporary worktree)
 #   tools/local-ci.sh install-hook    run it before every `git push` (skip once: git push --no-verify)
 #
+# A commit whose files have passed is not tested again, as when a branch is merged into main or tagged: which have is kept in the
+# repository's own directory (ccs-ci-passed), by their tree. CCS_CI_AGAIN=1 tests it all the same.
+#
 # CCS_CI_PROXY (default http://172.25.101.2:2717, 'none' for no proxy) is used by act and inside the container.
 # CCS_CI_IMAGE overrides the runner image. Logs: $TMPDIR/ccs-local-ci-*.log.
 set -euo pipefail
@@ -26,6 +29,7 @@ zero=0000000000000000000000000000000000000000
 tested=
 while read -r _lref lsha _rref _rsha; do
   [ "$lsha" = "$zero" ] && continue          # a deleted branch has nothing to test
+  lsha=$(git rev-parse --verify "$lsha^{commit}")   # a tag is tested as the commit it is of
   case " $tested " in *" $lsha "*) continue ;; esac
   "$(git rev-parse --show-toplevel)/tools/local-ci.sh" "$lsha" || { echo "pre-push: local CI failed for $lsha; not pushing (skip: git push --no-verify)" >&2; exit 1; }
   tested="$tested $lsha"
@@ -42,6 +46,12 @@ dir=$REPO
 cleanup() { :; }
 if [ $# -ge 1 ]; then
   sha=$(git -C "$REPO" rev-parse --verify "$1^{commit}")
+  tree=$(git -C "$REPO" rev-parse "$sha^{tree}")
+  passed=$(cd "$REPO" && cd "$(git rev-parse --git-common-dir)" && pwd)/ccs-ci-passed
+  if [ -z "${CCS_CI_AGAIN:-}" ] && grep -qx "$tree $IMAGE" "$passed" 2>/dev/null; then
+    echo "local-ci: these files have passed already: $(git -C "$REPO" log -1 --format='%h %s' "$sha")"
+    exit 0
+  fi
   dir=$(mktemp -d "${TMPDIR:-/tmp}/ccs-ci-XXXXXX")
   git -C "$REPO" worktree add --detach --quiet "$dir" "$sha"
   cleanup() { git -C "$REPO" worktree remove --force "$dir" >/dev/null 2>&1 || rm -rf "$dir"; }
@@ -63,8 +73,8 @@ echo "local-ci: log $log"
 # --init: without a reaping PID 1, processes the tests orphan stay zombies and count as leaked.
 set +e
 (cd "$dir" && act push -W .github/workflows/tests.yml --matrix os:ubuntu-latest -P "ubuntu-latest=$IMAGE" \
-  --container-options=--init "${envs[@]}") 2>&1 | tee "$log" | grep --line-buffered -E '⭐ Run|✅|❌|🏁|\| not ok|\| # (pass|fail) '
+  --container-options=--init --env CCS_TEST_JOBS="${CCS_TEST_JOBS:-4}" "${envs[@]}") 2>&1 | tee "$log" | grep --line-buffered -E '⭐ Run|✅|❌|🏁|\| not ok|\| # (pass|fail) '
 status=${PIPESTATUS[0]}
 set -e
-if [ "$status" -eq 0 ]; then echo "local-ci: passed"; else echo "local-ci: FAILED (exit $status); see $log" >&2; fi
+if [ "$status" -eq 0 ]; then echo "local-ci: passed"; [ -z "${tree:-}" ] || echo "$tree $IMAGE" >> "$passed"; else echo "local-ci: FAILED (exit $status); see $log" >&2; fi
 exit "$status"
