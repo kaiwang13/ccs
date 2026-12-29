@@ -34,9 +34,9 @@ const CHOICE = { question: 'Which one?', detail: [], terminal: false, options: [
   { key: '2', label: 'That', about: 'It is not.', typed: false }, { key: '3', label: 'Type something.', about: '', typed: true }] };
 
 const list = (/** @type {object} */ more = {}) => P.sessionsPage({ cols: 59, rows: 31, look: LOOK, items: [], host: 'a-host', only: 'all', stopped: false, sel: null, quick: null, scroll: 0, note: '',
-  pending: null, pull: null, now: NOW, ...more });
+  pending: null, now: NOW, ...more });
 const chat = (/** @type {object} */ more = {}) => P.talkPage({ cols: 59, rows: 31, look: LOOK, s: session('s', 'idle'), since: '2m', files: 2, zh: null, talk: [], up: 0, news: 0, draft: new Draft(),
-  hint: 'Message Claude', question: null, note: '', busy: false, pills: [['/', 'Commands', 'indigo', 'commands']], from: 0, waiting: null, pending: null, pull: null, ...more });
+  hint: 'Message Claude', question: null, note: '', busy: false, pills: [['/', 'Commands', 'indigo', 'commands']], from: 0, waiting: null, pending: null, ...more });
 const reading = (/** @type {string} */ text, /** @type {string} */ file, /** @type {object} */ more = {}) => new F.Reading({ text, file, name: file, beside: '1 KB', cols: 59, look: LOOK, source: false, zh: null, ...more });
 const all = (/** @type {{length: number, row: (i: number) => Row}} */ body) => Array.from({ length: body.length }, (_, i) => body.row(i));
 
@@ -65,18 +65,17 @@ test('every page fills the screen exactly, at every size a phone may have', () =
     for (const rows of [8, 12, 19, 27, 31, 52]) {
       const v = { cols, rows, look: LOOK, now: NOW, note: 'a note', since: '2m', files: 12, zh: true };
       const s = session('a-session-with-quite-a-long-name-for-a-phone', 'working');
-      const pull = { words: 'On to another-session', part: 0.5 };
-      const open = { ...v, s, talk: talk.rows(cols, LOOK, { zh: true }), up: 2, news: 3, draft, hint: 'h', question: null, busy: false, waiting: 'another-session-with-a-long-name', from: 0, pending, pull,
+          const open = { ...v, s, talk: talk.rows(cols, LOOK, { zh: true }), up: 2, news: 3, draft, hint: 'h', question: null, busy: false, waiting: 'another-session-with-a-long-name', from: 0, pending,
         pills: ['Stop', 'Commands', 'Mode', 'Run the tests', 'Commit it'].map((w) => ['x', w, 'teal', w]) };
       const tile = (/** @type {string} */ w) => ['x', w, 'beside it, at some length', 'teal', w];
-      const pages = [list({ ...v, items, stopped: true, quick: items[2].s.id, pending, pull }), list({ ...v, items, only: 'new' }), P.searchPage({ ...v, find: new Draft('zz'), names: items, said: items, looking: true, sel: null, scroll: 0 }),
+      const pages = [list({ ...v, items, stopped: true, quick: pending }), list({ ...v, items, only: 'new' }), P.searchPage({ ...v, find: new Draft('zz'), names: items, said: items, looking: true, sel: null, scroll: 0 }),
         chat(open), chat({ ...open, draft: new Draft(), note: '', pending: null }), ...items.map((it) => chat({ ...open, s: it.s })), chat({ ...open, question: PERMISSION }), chat({ ...open, question: CHOICE }),
         chat({ ...open, question: { ...CHOICE, terminal: true } }), P.tilesPage(chat(open), { ...v, title: 'Commands', sub: '/a/path', list: [tile('One'), tile('Two'), tile('Three')], find: new Draft('/x') }),
         P.listPage(chat(open), { ...v, title: 'Contents', list: Array.from({ length: 40 }, (_, n) => ({ words: `head ${n}`, act: `goto:${n}` })), scroll: 5 }), P.listPage(chat(open), { ...v, title: 'Help', list: [{ words: 'Swipe', beside: 'scroll' }], scroll: 0 }),
         P.filesPage({ ...v, s, opened: ['/x/a/b.md'], changed: [{ path: '/x/a/b.md', did: 'new', plus: 3 }, { path: '/x/c.js', did: 'changed', plus: 3, minus: 4 }], read: [{ path: '/y/d.csv', did: 'read' }], cwd: '/x', dir: null,
           find: new Draft(), hits: null, sel: '/x/c.js', scroll: 0 }),
         ...[true, false].map((bare) => P.filePage({ ...v, path: '/x/a-file-with-a-name.js', body: bare ? reading('let a = "one"; // and a comment that goes on for longer than the row does\n'.repeat(90), 'a.js', { cols }) : null,
-          error: 'It is not there', part: '38%', others: 2, scroll: 4, bare, busy: true, pills: [['x', 'Contents', 'soft', 'contents']], pull })),
+          error: 'It is not there', part: '38%', others: 2, scroll: 4, bare, busy: true, pills: [['x', 'Contents', 'soft', 'contents']] })),
         P.screenPage({ ...v, s, screen: screenRows('a row\n'.repeat(80), cols, LOOK), up: 3 }), P.createPage({ ...v, ...form }), P.createPage({ ...v, ...form, on: 'name' })];
       pages.forEach((p, k) => {
         assert.equal(p.rows.length, rows, `page ${k} at ${cols}x${rows}`);
@@ -110,9 +109,9 @@ test('the list has who needs you first, then who works, then the rest by when so
   assert.match(list({ only: 'needs' }).rows.map(plain).join('\n'), /Nothing needs you\./);
 });
 
-test('a badge has a session\'s buttons under it; a yes or no is answered in the list only when all it is about is seen there', () => {
+test('a tap anywhere on a session opens it; a yes or no is answered in the list only when all it is about is seen there', () => {
   const items = [item('asks', 'needs', 0, { asks: PERMISSION }), item('long', 'needs', 0, { asks: { ...PERMISSION, detail: ['Bash command', 'x '.repeat(300)] } }), item('picks', 'needs', 0, { asks: CHOICE }), item('busy', 'working')];
-  const p = list({ items, quick: 'id-busy' });
+  const p = list({ items });
   const card = (/** @type {string} */ name) => { const y = p.rows.findIndex((r) => new RegExp(` ${name} `).test(plain(r))); return { rows: p.rows.slice(y, y + 5) }; };
   assert.equal(tap(card('asks'), /Yes/), 'reply:id-asks:1');
   assert.equal(tap(card('asks'), /No /), 'reply:id-asks:3');
@@ -121,9 +120,9 @@ test('a badge has a session\'s buttons under it; a yes or no is answered in the 
     assert.ok(!card(name).rows.some((r) => r.hits.some((h) => h.act.startsWith('reply:'))), name);
     assert.equal(tap(card(name), /Answer/), `open:id-${name}`);
   }
-  assert.equal(actAt(p.rows[p.rows.findIndex((r) => /busy/.test(plain(r)))], 3), 'quick:id-busy');
-  assert.equal(tap(p, /Stop /), 'halt:id-busy');
-  assert.equal(tap(p, /Files/), 'files:id-busy');
+  const busy = p.rows[p.rows.findIndex((r) => /busy/.test(plain(r)))];
+  for (const x of [0, 3, 12, 40, 58]) assert.equal(actAt(busy, x), 'open:id-busy');
+  assert.ok(!p.rows.some((r) => r.hits.some((h) => /^(?:halt|nudge|quick)/.test(h.act))), 'nothing in the list stops one or goes on with it');
   assert.equal(tap(list({ pending: { words: 'Yes → asks', left: 2 } }), /Undo/), 'undo');
 });
 
@@ -430,7 +429,7 @@ function opened(more = {}) {
 }
 const wait = (/** @type {number} */ ms) => new Promise((r) => { setTimeout(r, ms); });
 
-test('a button that has just come under a finger is not tapped, nor one that a digit was not meant for', async () => {
+test('a button that has just come under a finger is not tapped, and only a tap answers', async () => {
   const a = opened();
   a.app.mouse(a.at(/⋮/));
   assert.deepEqual(a.did.splice(0), ['menu']);            // one that has been there is
@@ -444,52 +443,65 @@ test('a button that has just come under a finger is not tapped, nor one that a d
   a.app.mouse(yes);
   a.app.text('1');
   assert.deepEqual(a.did, []);
-  assert.equal(a.app.draft().text(), '1');                // it was on its way to the box
+  assert.equal(a.app.draft().text(), '1');                // what is typed is for your message
   await wait(650);
   a.app.mouse(yes);
   assert.deepEqual(a.did.splice(0), ['answer:1']);
-  a.app.text('2');                                        // with something in the box a digit is writing
-  assert.deepEqual(a.did, []);
   a.stop();
-  const b = opened({ question: PERMISSION });
-  b.app.text('2');
-  assert.deepEqual(b.did, ['answer:2']);
-  b.stop();
 });
 
-test('a swipe scrolls, and pulls at an end only when it begins there, there is something to come to, and it goes far enough', async () => {
+test('a swipe only scrolls, however far it goes on past an end', async () => {
   const a = opened();
   const o = /** @type {any} */ (a.app.open);
   a.app.all = /** @type {any} */ ([o.s, session('waits', 'needs')]);
   a.swipe(20, false);
   a.draw();
   assert.equal(o.up, 20);
-  a.swipe(40, true);                                      // to the end, and on: it began further up
+  a.swipe(80, true);
   await wait(260);
   assert.equal(o.up, 0);
   assert.deepEqual(a.did, []);
-  a.swipe(6, true);                                       // not far enough
-  assert.match(a.app.compose().rows.map(plain).join('\n'), /On to waits {2}●●●·/);
-  await wait(260);
-  assert.deepEqual(a.did, []);
-  a.swipe(15, true);
-  assert.match(a.app.compose().rows.map(plain).join('\n'), /Let go: on to waits/);
-  await wait(260);
-  assert.deepEqual(a.did.splice(0), ['show waits']);
-  a.app.all = /** @type {any} */ ([o.s]);
-  a.swipe(15, true);                                      // nothing to come to
-  await wait(260);
-  assert.deepEqual(a.did, []);
   a.stop();
-
   const b = opened(null);
-  b.swipe(9, false);
+  b.swipe(40, false);
   await wait(260);
-  assert.deepEqual(b.did, ['search']);
+  assert.deepEqual(b.did, []);
+  b.app.key('tab');                                       // nor does a double tap in the list
+  b.app.key('left');
+  assert.deepEqual([b.did, b.app.only], [[], 'all']);
   b.stop();
 });
 
-test('a double tap goes to the end of the last answer and to its beginning, a drag sideways goes once, and a file\'s page turns with a tap', () => {
+test('a key that does something to the agent has to be pressed twice, and never costs you what you wrote', () => {
+  const a = opened({ s: session('s', 'working'), mode: 'auto' });
+  /** @type {string[]} */ const said = [];
+  a.app.say = (/** @type {string} */ t) => { said.push(t); };
+  a.app.draft().insert('half a thought');
+  a.app.key('cancel');
+  assert.deepEqual([a.did, a.app.draft().text()], [[], 'half a thought']);
+  assert.match(said[0], /\^C again to stop/);
+  a.app.key('back-tab');                                  // another key between is no second press
+  assert.match(said[1], /Its mode is auto\. Press again/);
+  a.app.key('cancel');
+  assert.deepEqual(a.did, []);
+  a.app.key('cancel');
+  assert.deepEqual(a.did, ['stop']);
+  a.app.key('back-tab');
+  a.app.key('back-tab');
+  assert.deepEqual(a.did, ['stop', 'mode']);
+  a.app.key('cancel');
+  a.app.asking.at -= 5000;                                // nor is one long after
+  a.app.key('cancel');
+  assert.deepEqual(a.did, ['stop', 'mode']);
+  /** @type {any} */ (a.app.open).s = session('s', 'idle');
+  a.app.key('cancel');
+  a.app.key('cancel');
+  assert.deepEqual(a.did, ['stop', 'mode']);
+  assert.equal(a.app.draft().text(), 'half a thought');
+  a.stop();
+});
+
+test('with nothing that translates a double tap goes to the end of the last answer and to its beginning; holding and dragging moves only the cursor, and a tap in a file does nothing', () => {
   const a = opened();
   const o = /** @type {any} */ (a.app.open);
   o.up = 30;
@@ -512,27 +524,29 @@ test('a double tap goes to the end of the last answer and to its beginning, a dr
   assert.match(plain(a.app.view.rows[2]), /^ {2}line 0 /, 'nor that it stops working');
   o.talk.pieces.pop();
   Object.assign(o, { up: 0 });
-  for (let k = 0; k < 9; k++) a.app.key('right');         // as a finger that stays there sends it
-  assert.equal(o.tab, 'files');
-  a.app.drag.at = 0;
-  a.app.draft().insert('ab');
-  o.tab = 'chat';
-  a.app.key('left');                                      // in what is written it moves
+  for (const key of ['left', 'right']) a.app.key(key);
   assert.equal(o.tab, 'chat');
+  assert.deepEqual(a.did, []);
+  a.app.draft().insert('ab');
+  a.app.key('left');
   assert.equal(a.app.draft().col, 1);
   a.stop();
 
   const text = Array.from({ length: 200 }, (_, i) => `row ${i}`).join('\n');
   const file = opened({ tab: '/x/a.js', opened: ['/x/a.js'], shown: new Map([['/x/a.js', { mode: 'text', scroll: 0, text, bytes: 9, whole: true, at: 1, error: '', zh: false, bare: false, body: null, key: '', heads: [] }]]) });
   const f = /** @type {any} */ (file.app.open).shown.get('/x/a.js');
-  const room = /** @type {number} */ (file.app.view.room);
   file.app.mouse({ b: 0, x: 20, y: 25, up: false });
-  assert.equal(f.scroll, room - 2, 'a page on, but for two rows');
+  assert.equal(f.scroll, 0);
+  const room = /** @type {number} */ (file.app.view.room);
+  file.swipe(9, true);
+  assert.equal(f.scroll, 9);
   file.draw();
   assert.ok(f.bare && /** @type {number} */ (file.app.view.room) > room);      // reading on, its buttons are away
-  file.app.mouse({ b: 0, x: 20, y: 6, up: false });
+  file.swipe(9, false);
   file.draw();
   assert.ok(!f.bare);
+  file.swipe(30, false);                                  // at its beginning a swipe on does nothing
+  assert.deepEqual(file.did, []);
   file.stop();
 });
 
@@ -548,8 +562,6 @@ test('a slash finds a command by its name, and one that has no button is sent as
   assert.deepEqual(a.app.commandList().map((t) => [t[1], t[4]]), [['Send /compzz', 'typed']]);
   a.app.key('escape');
   assert.equal(/** @type {any} */ (a.app.open).sheet, null);
-  a.app.key('back-tab');
-  assert.equal(a.did.pop(), 'mode');
   a.stop();
 });
 
@@ -722,7 +734,7 @@ test('with letters of any size every button is there: words give way to signs, a
       }
       has(list({ cols, rows, items }), ['search', 'new', 'only:all', 'only:needs', 'only:working', 'only:new'], where);
       const pills = [['x', 'Original', 'teal', 'filezh'], ['x', 'Contents', 'sky', 'contents'], ['x', 'Whole file', 'teal', 'view:text'], ['x', 'Changes', 'amber', 'view:changes'], ['x', 'Ask', 'indigo', 'ask']];
-      has(P.filePage(/** @type {any} */ ({ cols, rows, look: LOOK, path: '/x/a.js', body: null, error: 'gone', part: '38%', others: 2, scroll: 0, bare: false, note: '', busy: false, pills, pull: null })),
+      has(P.filePage(/** @type {any} */ ({ cols, rows, look: LOOK, path: '/x/a.js', body: null, error: 'gone', part: '38%', others: 2, scroll: 0, bare: false, note: '', busy: false, pills })),
         ['back', 'nextfile', 'filemenu', ...pills.map((x) => x[3])], where);
       const tiles = Array.from({ length: 10 }, (_, k) => ['x', `Tile ${k}`, 'beside', 'teal', `t:${k}`]);
       has(P.tilesPage(chat(v2(cols, rows)), /** @type {any} */ ({ cols, look: LOOK, title: 'All of it', list: tiles, find: new Draft() })), tiles.map((x) => x[4]), where);
@@ -737,21 +749,25 @@ test('the box stands on the page by itself: two rows, and one button, which send
   assert.equal(plain(p({}).rows[29]).trim(), '');
   assert.equal(p({}).last, 29);                                                // where a few words are said, over nothing
   const at = (/** @type {{rows: Row[]}} */ page) => plain(page.rows[page.rows.length - 1]).indexOf('↑');
-  for (const more of [{}, { s: session('s', 'working') }, { draft: new Draft('x') }, { draft: new Draft('a\nb') }, { above: { key: 'EN', on: true, words: 'x', act: 'edit' } }]) assert.equal(at(p(more)), at(p({})), 'it stays where it is');
+  for (const more of [{}, { s: session('s', 'working') }, { draft: new Draft('x') }, { draft: new Draft('a\nb') }]) assert.equal(at(p(more)), at(p({})), 'it stays where it is');
   assert.equal(tap(p({ s: session('s', 'working'), draft: new Draft('and one more') }), /↑/), 'send');       // to an agent at work, too
   assert.ok(!p({ s: session('s', 'working') }).rows.some((r) => r.hits.some((h) => h.act === 'stop')), 'nothing beside it stops the agent');
   assert.match(plain(p({ hint: 'Message Claude while it works', cols: 38 }).rows[30]), /Message Claude +↑/);
 });
 
-test('above the box is what goes out, or what could be said, each with what a tap on it does', () => {
-  const p = (/** @type {object} */ above, cols = 47) => chat({ cols, pills: [], talk: [], draft: new Draft(), above });
-  const en = p({ key: 'EN', on: true, words: 'Check the units as well.', act: 'edit', keyAct: 'way' });
-  assert.equal(tap(en, /Check the units/), 'edit');
-  assert.equal(tap(en, /EN/), 'way');
-  assert.equal(tap(p({ key: 'tab', on: true, words: 'run the tests', act: 'suggest' }), / tab /), 'suggest');
-  const long = p({ key: 'tab', on: true, words: 'word '.repeat(60), act: 'suggest' });
-  assert.equal(long.rows.filter((r) => /word/.test(plain(r))).length, 3);
-  assert.match(plain(long.rows[27]) + plain(long.rows[28]) + plain(long.rows[29]), /…/);
+test('what is suggested is grey in the empty box, with the key that takes it, and gone once you write', () => {
+  const p = (/** @type {object} */ more) => chat({ cols: 47, pills: [], talk: [], ...more });
+  const one = p({ ghost: 'run the tests' });
+  assert.match(plain(one.rows[30]), /^ ▐ run the tests +tab +▌ $/);
+  assert.equal(tap(one, /tab/), 'suggest');
+  const at = plain(one.rows[30]).indexOf('run');
+  assert.equal(one.rows[30].cells[at].fg, LOOK.c.soft);
+  assert.equal(p({}).rows[30].cells[at].fg, LOOK.c.dim, 'what the box is for is fainter');
+  assert.equal(p({ draft: new Draft('x') }).rows[30].cells[at].fg, LOOK.c.white);
+  const long = p({ ghost: 'word '.repeat(60) });
+  assert.match(plain(long.rows[30]), /…/);
+  assert.match(plain(p({ ghost: 'run the tests', draft: new Draft('x') }).rows[30]), /^ ▐ x +▐ ↑ ▌▌ $/);
+  assert.equal(p({ ghost: 'one' }).rows.filter((r) => plain(r).trim()).length, p({}).rows.filter((r) => plain(r).trim()).length, 'and takes no line of its own');
 });
 
 test('nothing is drawn with characters half a row high, which leave lines in some terminals', () => {
@@ -788,34 +804,40 @@ function writing(translate, more = {}) {
   return { ...a, asked, o: /** @type {any} */ (app.open) };
 }
 
-test('what is written in Chinese is seen in English while you pause, and that goes out; or as it was written, at a tap', async () => {
+test('what is in the box is what goes out: a double tap puts what you wrote in Chinese in English there, and back', async () => {
   const a = writing(async (t) => `EN(${t})`);
-  a.app.text('更新');
-  a.app.text('文档');
-  assert.deepEqual(a.app.aboveBox(), { key: 'EN', on: true, words: '…', act: 'way', quiet: true });
-  assert.deepEqual(a.asked, []);
-  await wait(750);
-  assert.deepEqual(a.asked, ['更新文档'], 'once, when it is all there');
-  assert.deepEqual(a.app.aboveBox(), { key: 'EN', on: true, words: 'EN(更新文档)', act: 'edit', keyAct: 'way' });
-  await a.app.does('way');
-  assert.equal(a.app.goesEnglish(), false);
-  assert.equal(/** @type {any} */ (a.app.aboveBox()).key, '中');
-  await a.app.does('way');
-  await a.app.does('edit');                                                   // to change the English itself
+  a.app.text('更新文档');
+  await wait(700);
+  assert.deepEqual(a.asked, [], 'nothing is translated by itself');
+  a.app.key('tab');
+  await wait(20);
   assert.equal(a.app.draft().text(), 'EN(更新文档)');
-  assert.equal(a.app.goesEnglish(), false, 'what is English now is not put in English again');
-  a.app.drafts.clear();
-  a.app.text('plain English');
-  assert.equal(a.app.aboveBox(), null, 'which goes as it is, with nothing in the way');
+  assert.equal(a.app.known.get('EN(更新文档)'), '更新文档', 'your message is in your own words where Chinese is read');
+  assert.equal(a.app.inChinese(), true, 'the conversation stays as it is');
+  a.app.key('tab');
+  assert.equal(a.app.draft().text(), '更新文档');
+  a.app.key('tab');
+  await wait(20);
+  assert.deepEqual([a.app.draft().text(), a.asked.length], ['EN(更新文档)', 1], 'and it is asked for once');
+  a.app.text('!');                                                            // changed, it is what you wrote, and English
+  a.app.key('tab');
+  assert.equal(a.app.draft().text(), 'EN(更新文档)!');
   a.stop();
+
+  const b = writing(async () => { throw new Error('no answer'); });
+  b.app.text('更新');
+  b.app.key('tab');
+  await wait(20);
+  assert.equal(b.app.draft().text(), '更新');
+  assert.match(b.app.note, /Not translated: no answer/);
+  b.stop();
 });
 
-test('Tab takes what is suggested; a double tap, which is the same key, changes the language, and puts back what it took', () => {
+test('Tab takes the suggestion as the agent has it; a double tap, which is the same key, translates, and puts back what it took', () => {
   const a = writing(async (t) => `中(${t})`, { suggested: 'run the tests' });
-  a.app.known.set('run the tests', '跑测试');
-  assert.equal(/** @type {any} */ (a.app.aboveBox()).words, '跑测试');
+  assert.equal(a.app.suggestion(), 'run the tests');
   a.app.key('tab');
-  assert.equal(a.app.draft().text(), '跑测试');
+  assert.equal(a.app.draft().text(), 'run the tests');
   assert.equal(a.app.inChinese(), true);
   a.app.key('tab');                                                           // it was a double tap, and meant the other thing
   assert.equal(a.app.draft().text(), '');
@@ -823,12 +845,10 @@ test('Tab takes what is suggested; a double tap, which is the same key, changes 
   a.o.suggested = null;
   a.app.key('tab');
   assert.equal(a.app.inChinese(), true);
-  a.app.text('half a thought');
+  a.app.text('half a thought');                                               // English has nothing to translate: the conversation is
   a.app.key('tab');
   assert.equal(a.app.draft().text(), 'half a thought');
   assert.equal(a.app.inChinese(), false);
-  a.app.input('\x0c');                                                        // and a key of its own
-  assert.equal(a.app.inChinese(), true);
   a.stop();
 });
 
@@ -858,10 +878,9 @@ test('a yes is offered to an answer that ends in a question a yes answers, when 
   assert.equal(yes('Shall I go on?', [{ kind: 'prompt', key: 'b', text: 'yes' }]), false);
   const a = writing(async (t) => t, { free: true });
   a.o.talk.take([{ kind: 'text', key: 'q', text: 'Shall I go on?' }]);
-  assert.deepEqual(a.app.suggestion(), { text: 'Yes, go ahead.', shown: '好，就这么做。' });
+  assert.equal(a.app.suggestion(), 'Yes, go ahead.');
   a.o.suggested = 'push it';
-  a.app.known.set('push it', '推送');
-  assert.deepEqual(a.app.suggestion(), { text: 'push it', shown: '推送' }, 'what the agent suggests comes first');
+  assert.equal(a.app.suggestion(), 'push it', 'what the agent suggests comes first');
   a.stop();
 });
 

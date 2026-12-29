@@ -258,7 +258,7 @@ function changeOf(was, row, y) {
 const actAt = (row, x) => { const h = row && row.hits.filter((k) => x >= k.from && x <= k.to).pop(); return h ? h.act : null; };
 
 /** Small things, which a finger may miss by a little; not what fills a page, whose neighbour is another of its kind. */
-const SMALL = /^(?!piece|open|quick|file:|dir|steps|whole|mine|shut|goto|answer|tile|folder)/;
+const SMALL = /^(?!piece|open|file:|dir|steps|whole|shut|goto|answer|tile|folder)/;
 
 /** What a finger that comes down there means: what is there, or something small right beside it when that is nothing, or only text. @param {Row[]} rows @param {number} x @param {number} y */
 function touched(rows, x, y) {

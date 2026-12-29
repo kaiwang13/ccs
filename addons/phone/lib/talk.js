@@ -64,8 +64,10 @@ function lay(p, cols, look, { cwd, chosen, zh, sent }) {
       c.rect(x, 0, w, rows.length, 'me');
       rows.forEach((r, y) => c.put(x + 2, y, r, long && !p.open && y === last ? 'teal' : 'meText'));
     }
-    if (long || able) c.hit(cols - 2 - w, 0, w, c.h, `${long ? 'whole' : 'mine'}:${p.n}`);
+    c.hit(x, 0, w, c.h, `piece:${p.n}`);
+    if (long && !p.open) c.hit(x, last, w, 1, `whole:${p.n}`);
     if (sent) c.right(cols - 3, c.h, `${i.check} sent, not read yet`, 'dim');
+    if (chosen) pills(c, c.h + 1, [[i.copy, 'Copy', 'soft', `copy:${p.n}`], ...(able ? [/** @type {[string, string, string, string]} */ ([i.lang, zh !== p.turned ? 'Original' : '中文', 'teal', `zh:${p.n}`])] : []), [i.reply, 'Quote', 'soft', `quote:${p.n}`]], { above: 1, below: 1 });
     return c.rows;
   }
   if (p.kind === 'said') {

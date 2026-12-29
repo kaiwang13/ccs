@@ -21,7 +21,7 @@ Those that need you come first, with what they ask, then those at work, then the
 that have ended are folded at the end. **Need you**, **Working** and **New** at the top show only those. Each has the last thing said
 in it, and a dot when that is news to you.
 
-- A tap opens a session, and a tap on its badge has buttons under it: stop or continue, write, its files.
+- A tap opens a session.
 - A yes or no is answered right there when all of what it is about fits on its card.
 - What a single tap sends, here or in a conversation, waits for three seconds, with **Undo**.
 - Typing, or the magnifier, looks for a name, and then for what was said in any conversation. **+** begins a session.
@@ -40,7 +40,7 @@ read further up the box gives way to one line, which says how much is new and le
   written in this one is kept.
 - The button in the box sends, and does nothing else. You can write to the agent while it works. What is seldom wanted is in the menu: stopping
   its work, commands, short replies and the mode; `/` has the commands at once, and `^C` stops it.
-- A tap on an answer has **Copy**, **Quote**, **Code** when there is some, and Chinese or the original under it.
+- A tap on a message, yours or the agent's, has **Copy**, **Quote**, **Code** when there is some, and Chinese or the original under it.
 - A file that an answer names has a line with **Preview**.
 - What you send is there at once, and says so until the agent has read it. What you have written and not sent is kept, and when the
   connection is lost the next one goes on in the same session, with it.
@@ -50,8 +50,9 @@ read further up the box gives way to one line, which says how much is new and le
 - What the agent asks comes up from the foot, with what it is about and a button for each answer, in all of its words. Before it answers,
   ccs looks whether that question is still there. Codex's answers have no keys: ccs moves its choice to yours with the arrows, sees that
   it got there, and only then confirms. A question that takes several answers or a typed one is answered on the agent's own screen.
-- What Claude suggests to say next is in a line above the box: **Tab**, or a tap on it, puts it there, to be sent or changed first. When the
-  agent suggests nothing and its answer ends in a question a yes answers, that is a yes.
+- What Claude suggests to say next is in the empty box, in grey: **Tab** takes it, to be sent or changed first. When the agent suggests nothing
+  and its answer ends in a question a yes answers, that is a yes.
+- What is in the box is what goes out, as it is.
 - When another session needs you, a line at the top takes you there.
 
 A button that has come or moved under your finger by itself is not pressed for a moment.
@@ -79,35 +80,34 @@ does that for one answer, or one file. At a desk nothing is translated unless yo
 the comments of code; code itself, commands and paths stay as they are, and so does what is in Chinese already. It is done in parts, those
 you look at, and each is kept, so that it is there at once the next time.
 
-What you write in Chinese goes out in English while answers are in Chinese: the English is above the box as soon as you pause, and the button
-sends that. A tap on the English puts it in the box, to be changed; a tap on **EN** has your message go out as you wrote it, and stays so in that
-session until you tap **中** there. What you write in English goes as it is. If the server does not answer, a second tap sends what you wrote.
+A double tap puts what you wrote in Chinese in English, there in the box, for you to see and send; another has it as it was. What you do not
+translate goes out in Chinese. With nothing of that in the box a double tap is for the conversation, or the file that is open: all of it as it
+was written, and Chinese again, as **中** does.
 
-Your own messages are in Chinese as well: those you wrote in Chinese in your own words, though the agent was sent their English, and any
-other translated. A tap on one has it as it was sent. So is what the agent suggests to say next: Tab takes the Chinese, and sent as it is
-the agent gets what it had suggested; changed, it goes the way of what you write.
+Your own messages are in Chinese as well: those you had put in English in your own words, and any other translated. A tap on one has the
+original.
 
 What is translated goes to the server your configuration names, and nothing else does. When that server does not answer, the answer stays
 as it was written, with the reason under it, and **中文** asks again.
 
 ## Gestures and keys
 
+A swipe only scrolls, a tap does what is written where you tap, and what does something to the agent asks first.
+
 | | |
 |---|---|
 | Swipe | scroll |
-| Pull down the list | look for a session |
-| Pull on past the end of a conversation | the next session that has something for you |
-| Pull down a file at its start | close it |
-| Tap a file's text | a page on in the lower half, a page back in the upper |
-| `tab` | takes what is suggested, while there is something |
-| Double tap, or `^L` | Chinese, or as it was written; in the list, to what has something for you. Termius sends Tab for a double tap: if that took a suggestion, another puts it back and changes the language |
-| Hold, and drag sideways | back, or to the files |
-| `shift tab` | the next mode |
-| `/` `^C` `esc` | commands; stop the agent; back |
+| Tap a message | copy or quote it, or see the original |
+| Double tap | translate what you wrote, or else the conversation or the file |
+| `tab` | take the grey suggestion |
+| `esc` | back |
+| `/` | commands |
+| `^C`, twice | stop what the agent does |
 | `^Z` | leave ccs from wherever you are: your sessions go on, and what is written is kept; on the agent's own screen, back from there |
 
-Sideways swipes, long presses and pinching are Termius's own. In a terminal that sends no taps the arrows and Tab go from one thing to the
-next, and Enter does it.
+Termius sends Tab for a double tap and does not say that it was one. So while there is a suggestion a double tap takes it; another puts it back
+and translates. `shift tab`, twice, changes the agent's mode, as the menu does. Sideways swipes, long presses and pinching are Termius's own.
+In a terminal that sends no taps the arrows and Tab go from one thing to the next, and Enter does it.
 
 ## How it looks
 

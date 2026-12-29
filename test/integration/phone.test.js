@@ -313,7 +313,9 @@ test('answers and files are read in Chinese, and what is written in it goes out 
   await tap(phone, /‹/);
 
   phone.write('更新文档');
-  await shows(phone, /EN .*EN\(更新文档\)/);                      // what goes out is above the box
+  await shows(phone, /更新文档 .*↑/);
+  phone.write('\t');                                             // a double tap, as Termius sends it
+  await shows(phone, /EN\(更新文档\) .*↑/);                      // what is in the box is what goes out
   await tap(phone, /↑/);
   await desk.waitText(/RECEIVED: EN\(更新文档\)/, 10000);
 
@@ -417,7 +419,7 @@ test('a connection that is lost goes on where it was, with what was written', { 
   await shows(third, /All 2/);                               // it was left, not lost
 });
 
-test('what the agent suggests to say next is in the box, in Chinese when that is read, and Tab takes it; your own messages are in Chinese too', { timeout: 120000 }, async (t) => {
+test('what the agent suggests to say next is in the box, in grey, and Tab takes it; your own messages are in Chinese too', { timeout: 120000 }, async (t) => {
   const api = await startFakeOpenAI({ reply: (/** @type {string} */ said, /** @type {string} */ system) => (/into Simplified Chinese/.test(system) ? `中(${said})` : `EN(${said})`) });
   t.after(() => api.close());
   const { desk, phone, says } = await setup(t, { claude: { frame: true, suggest: 'run the whole suite' },
@@ -426,25 +428,23 @@ test('what the agent suggests to say next is in the box, in Chinese when that is
   await tap(phone, /desk/);
   await shows(phone, /▐ 中\(check the units\) ▌/);                   // what you said, too
   await tap(phone, /中\(check the units\)/);
+  await tap(phone, /Original/);
   await shows(phone, /▐ check the units ▌/);
-  await shows(phone, /tab .*中\(run the whole suite\)/);
+  await shows(phone, /run the whole suite +tab/);                  // in grey, as the agent has it
   phone.write('\t');
-  await shows(phone, /中\(run the whole suite\) .*↑/);
-  assert.doesNotMatch(await text(phone), / tab /);
+  await shows(phone, /run the whole suite .*↑/);
   phone.write('\r');
-  await desk.waitText(/RECEIVED: run the whole suite/, 10000);        // as the agent had it, at once
+  await desk.waitText(/RECEIVED: run the whole suite/, 10000);
   await shows(phone, /▐ 中\(run the whole suite\) ▌/);
-  // one that is changed is yours, and goes the way of what you write
-  await tap(phone, / tab /);
-  phone.write('吧');
-  await shows(phone, /EN .*EN\(中\(run the whole suite\)吧\)/);
+  await tap(phone, /tab /);
+  phone.write(' twice');
   await tap(phone, /↑/);
-  await desk.waitText(/RECEIVED: EN\(中\(run the whole suite\)吧\)/, 10000);
-  await shows(phone, /▐ 中\(run the whole suite\)吧 ▌/);              // in your own words, not put back
+  await desk.waitText(/RECEIVED: run the whole suite twice/, 10000);
   // as it was written, all of it
   await tap(phone, / 中 /);
-  await shows(phone, /tab ▌ +run the whole suite/);
+  for (const until = Date.now() + 10000; /▐ 中\(/.test(await text(phone)) && Date.now() < until;) await new Promise((r) => { setTimeout(r, 50); });
   assert.doesNotMatch(await text(phone), /▐ 中\(/);
+  await shows(phone, /▐ run the whole suite twice ▌/);
 });
 
 test('Ctrl+Z leaves the phone view, the session goes on, and what was written is there the next time', { timeout: 90000 }, async (t) => {
