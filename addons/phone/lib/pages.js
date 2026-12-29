@@ -67,21 +67,16 @@ function groupOf({ s }) {
 
 // ---- what pages are made of
 
-/** The bar at the top: a row, and half of the next. @param {number} cols @param {Look} look */
+/** The bar at the top, on the page itself, and a hairline under it. No part of a page is half a row high: a terminal may leave a line where such a character meets the next row.
+ *  @param {number} cols @param {Look} look */
 function bar(cols, look) {
   const c = new Canvas(cols, 2, look);
-  c.rect(0, 0, cols, 1, 'card');
-  c.put(0, 1, '▀'.repeat(cols), 'card');
+  c.put(0, 1, '─'.repeat(cols), 'line');
   return c;
 }
 
-/** The panel at the foot, which begins half a row high. @param {number} cols @param {Look} look */
-function panel(cols, look) {
-  const c = new Canvas(cols, 1, look, 'card');
-  c.rect(0, 0, cols, 1, 'page');
-  c.put(0, 0, '▄'.repeat(cols), 'card');
-  return c;
-}
+/** The panel at the foot. @param {number} cols @param {Look} look */
+const panel = (cols, look) => new Canvas(cols, 1, look, 'card');
 
 /** @param {number} cols @param {Look} look */
 const blankOf = (cols, look) => new Canvas(cols, 1, look).rows[0];
@@ -110,25 +105,21 @@ function compose(rows, head, body, foot, { scroll, last = false, blank, cursor =
 function button(c, x, y, w, words, act, kind = 'line') {
   const lines = fold(words, w - 6);
   const h = lines.length + 2;
-  if (kind === 'main') c.fill(x, y, w, h, 'teal'); else c.box(x, y, w, h, kind === 'no' ? 'rose' : 'line');
+  if (kind === 'main') c.rect(x, y, w, h, 'teal'); else c.box(x, y, w, h, kind === 'no' ? 'rose' : 'line');
   lines.forEach((l, i) => c.mid(x, w, y + 1 + i, l, kind === 'main' ? 'ink' : kind === 'no' ? 'rose' : 'white', { b: true }));
   c.hit(x, y, w, h, act);
   return y + h;
 }
 
 /**
- * A field to write in, on a panel, and where the cursor is in it. @param {Canvas} c @param {number} y @param {Text} text
- * @param {{hint: string, most: number, sign?: string, send?: string, go?: string, ready?: boolean, x?: number, tab?: string, stop?: boolean, ground?: string}} o `stop`: while it is empty the button stops
- *   the agent; `ground`: its colour; `send`: what the button at its end does, `go` its sign; `tab`:
- *   what Tab puts there while it is empty, in place of the hint
+ * A field to write in, and where the cursor is in it. The button at its end is always the same one. @param {Canvas} c @param {number} y @param {Text} text
+ * @param {{hint: string, most: number, sign?: string, send?: string, ready?: boolean, x?: number, ground?: string}} o `send`: what that button does; `ground`: its colour
  * @returns {{y: number, cursor: {x: number, y: number}}} the row below it
  */
-function field(c, y, text, { hint, most, sign = '', send = '', go: end = c.look.i.send, ready = true, x = 1, tab = '', stop = false, ground = 'page' }) {
+function field(c, y, text, { hint, most, sign = '', send = '', ready = true, x = 1, ground = 'page' }) {
   const w = c.w - 2 * x;
   const from0 = x + 2 + (sign ? 3 : 0);
-  const offer = !!tab && text.lines.length === 1 && !text.lines[0].length;
-  const room = x + w - from0 - 2 - (offer ? 9 : send ? 7 : 0);
-  const says = offer ? fold(tab, room) : [cut(hint, room)];
+  const room = x + w - from0 - 2 - (send ? 7 : 0);
   /** @type {string[]} */ const drawn = [];
   let at = { row: 0, col: 0 };
   text.lines.forEach((line, i) => wrap(line, room).forEach((p, j, parts) => {
@@ -137,24 +128,32 @@ function field(c, y, text, { hint, most, sign = '', send = '', go: end = c.look.
     drawn.push(p.text);
   }));
   const empty = drawn.length === 1 && !drawn[0];
-  const high = Math.min(offer ? says.length : drawn.length, most);
+  const high = Math.min(drawn.length, most);
   const from = Math.max(0, Math.min(at.row - high + 1, drawn.length - high));
-  c.rect(x + 1, y, w - 2, high, ground);
-  if (high === 1) { c.put(x, y, c.look.round[0], ground); c.put(x + w - 1, y, c.look.round[1], ground); } else for (let k = 0; k < high; k++) { c.put(x, y + k, '▐', ground); c.put(x + w - 1, y + k, '▌', ground); }
+  if (high === 1) { c.put(x, y, c.look.round[0], ground); c.rect(x + 1, y, w - 2, 1, ground); c.put(x + w - 1, y, c.look.round[1], ground); } else c.rect(x, y, w, high, ground);
   if (sign) c.put(x + 2, y, sign, 'teal');
-  for (let k = 0; k < high; k++) c.put(from0, y + k, empty ? (k === most - 1 && says.length > most ? cut(`${says[k]}…`, room) : says[k]) : drawn[from + k], empty ? (offer ? 'soft' : 'dim') : 'white', { to: from0 + room + 1 });
-  if (offer) {
-    c.pill(x + w - 8, y + high - 1, ' tab ', 'teal', 'line', { b: true });
-    c.hit(x + w - 12, y - 1, 12 + x, high + 1, 'suggest');
-  } else if (send && stop && empty) {
-    c.pill(x + w - 6, y, ` ${c.look.i.stop} `, 'rose', 'line', { b: true });
-    c.hit(x + w - 10, y - 1, 10 + x, 2, 'stop');
-  } else if (send) {
+  for (let k = 0; k < high; k++) c.put(from0, y + k, empty ? cut(hint, room) : drawn[from + k], empty ? 'dim' : 'white', { to: from0 + room + 1 });
+  if (send) {
     const go = ready && !empty;
-    if (go) c.pill(x + w - 6, y + high - 1, ` ${end} `, 'ink', 'teal', { b: true }); else c.put(x + w - 4, y, end, 'dim', { b: true });
+    if (go) c.pill(x + w - 6, y + high - 1, ` ${c.look.i.send} `, 'ink', 'teal', { b: true }); else c.put(x + w - 4, y, c.look.i.send, 'dim', { b: true });
     if (go) c.hit(x + w - 10, y - 1, 10 + x, high + 1, send);
   }
   return { y: y + high, cursor: { x: from0 + (empty ? 0 : at.col), y: y + at.row - from } };
+}
+
+/**
+ * What is said above the box, on the page: a key or a language, which is what a tap on it changes, and words that go with it.
+ * @typedef {{key: string, on: boolean, words: string, act: string, keyAct?: string, quiet?: boolean}} Above  `on`: the key has its colour; `keyAct`: what the key does, where that is another thing
+ * @param {Canvas} c @param {number} y @param {Above} above @param {number} most @returns {number} the row below it
+ */
+function aboveBox(c, y, { key, on, words, act, keyAct = act, quiet = false }, most) {
+  const e = c.pill(1, y, ` ${key} `, on ? 'teal' : 'soft', 'card', { b: true });
+  const lines = fold(words, c.w - e - 3);
+  const shown = lines.length > most ? [...lines.slice(0, most - 1), cut(`${lines[most - 1]}…`, c.w - e - 3)] : lines;
+  shown.forEach((l, k) => c.put(e + 1, y + k, l, quiet ? 'dim' : 'text'));
+  c.hit(0, y, c.w, shown.length, act);
+  c.hit(0, y - (y > 0 ? 1 : 0), e + 1, shown.length + 1, keyAct);
+  return y + shown.length;
 }
 
 /** What goes on pulling does, once it has gone far enough. @param {number} cols @param {Look} look @param {Pull} pull @param {'up'|'down'} way @returns {Row} */
@@ -357,36 +356,43 @@ function searchPage(v) {
  *   null with nothing that translates @returns {Row[]}
  */
 function headRows({ cols, look, s, tab, files, zh }) {
-  const { i } = look;
+  const { i, round } = look;
   const [sign, colour] = STATES[s.state];
   const c = bar(cols, look);
   c.put(2, 0, i.back, 'teal', { b: true });
-  c.put(cols - 4, 0, i.more, 'soft', { b: true });
+  c.put(cols - 3, 0, i.more, 'soft', { b: true });
   const n = files ? ` ${files}` : '';
-  /** @typedef {[string, boolean, string, string]} Tab  words, whether it is on, its colour then, act */
-  const page = (/** @type {'chat'|'files'} */ id, /** @type {string} */ words) => /** @type {Tab} */ ([` ${words} `, tab === id, 'white', `tab:${id}`]);
-  const other = (/** @type {string} */ count) => (tab === 'chat' ? page('files', `${i.doc}${count}`) : page('chat', i.chat));
+  /** @typedef {[string, 'chat'|'files']} Tab  words, and which page */
+  const other = (/** @type {string} */ count) => /** @type {Tab} */ (tab === 'chat' ? [`${i.doc}${count}`, 'files'] : [i.chat, 'chat']);
   // every one of them is there with the largest letters too: their words become signs, then only the page you are not on has one, and then the name is cut
-  const ways = [[page('files', `Files${n}`), page('chat', 'Chat')], [page('files', `${i.doc}${n}`), page('chat', i.chat)], [other(n)], [other('')]]
-    .map((tabs) => [...(zh === null ? [] : [/** @type {Tab} */ ([' 中 ', zh, 'teal', 'chinese'])]), ...tabs]);
-  const beside = 3 + (sign ? 4 : 0);
-  const left = (/** @type {Tab[]} */ tabs) => cols - 6 - tabs.reduce((w, [words]) => w + width(words) + 3, 0) - 5 - beside;
+  const ways = /** @type {Tab[][]} */ ([[['Chat', 'chat'], [`Files${n}`, 'files']], [[i.chat, 'chat'], [`${i.doc}${n}`, 'files']], [other(n)], [other('')]]);
+  const wide = (/** @type {Tab[]} */ tabs) => 2 + tabs.reduce((w, [words]) => w + width(words) + 4, 0);
+  const zhW = zh === null ? 0 : 5;
+  const left = (/** @type {Tab[]} */ tabs) => cols - 5 - zhW - wide(tabs) - 7 - 3;
   const tabs = ways.find((t) => left(t) >= Math.min(NAME, width(s.name))) || ways[ways.length - 1];
-  let right = cols - 6;
-  for (const [words, on, fg, act] of tabs) {
-    const w = width(words) + 2;
-    if (on) c.pill(right - w, 0, words, fg, 'up', { b: true }); else c.put(right - w + 1, 0, words, 'soft');
-    c.hit(right - w, 0, w, 2, act);
-    right -= w + 1;
+  let right = cols - 5;
+  if (zh !== null) { c.put(right - 3, 0, '中', zh ? 'teal' : 'dim', { b: true }); c.hit(right - 4, 0, 5, 2, 'chinese'); right -= zhW; }
+  // the two pages are one control, on a ground of its own, and the one you are on stands out of it
+  let x = right - wide(tabs);
+  const start = x;
+  x = c.put(x, 0, round[0], 'card');
+  for (const [words, id] of tabs) {
+    const on = tab === id;
+    const from = x;
+    x = c.put(x, 0, on ? round[0] : ' ', 'line', { bg: 'card' });
+    x = c.put(x, 0, ` ${words} `, on ? 'white' : 'soft', { bg: on ? 'line' : 'card', b: on });
+    x = c.put(x, 0, on ? round[1] : ' ', 'line', { bg: 'card' });
+    c.hit(from, 0, x - from, 2, `tab:${id}`);
   }
-  // what it does is a sign beside its name; how long already is in the menu
+  c.put(x, 0, round[1], 'card');
+  // what it does is a dot before its name, as of someone who is there or not; how long already is in the menu
   const tight = left(tabs) < Math.min(8, width(s.name));
-  const name = c.put(5, 0, cut(s.name, Math.max(3, left(tabs) + (tight ? 3 : 0))), 'white', { b: true });
+  c.put(5, 0, sign ? i[sign] : '●', sign ? colour : 'line');
+  const name = c.put(7, 0, cut(s.name, Math.max(3, left(tabs) + (tight ? 2 : 0))), 'white', { b: true });
   if (!tight) c.put(name + 1, 0, i.down, 'dim');
-  if (sign) c.put(name + (tight ? 1 : 4), 0, i[sign], colour, { to: right });
-  c.hit(5, 0, Math.max(name + 2, right) - 5, 2, 'switch');
-  c.hit(0, 0, 5, 2, 'back');
-  c.hit(cols - 6, 0, 6, 2, 'menu');
+  c.hit(4, 0, Math.max(name + 2, start) - 4, 2, 'switch');
+  c.hit(0, 0, 4, 2, 'back');
+  c.hit(cols - 5, 0, 5, 2, 'menu');
   return c.rows;
 }
 
@@ -455,9 +461,9 @@ function questionPanel(cols, rows, look, q) {
 
 /**
  * @param {{cols: number, rows: number, look: Look, s: Session, files: number, zh: boolean|null, talk: Row[], up: number, news: number,
- *          draft: Text, hint: string, question: Question|null, note: string, busy: boolean, reading?: boolean, thinking?: boolean, english?: boolean, suggest?: string, stop?: boolean, pills: Pill[], from: number, waiting: string|null,
+ *          draft: Text, hint: string, question: Question|null, note: string, busy: boolean, reading?: boolean, thinking?: boolean, above?: Above|null, pills: Pill[], from: number, waiting: string|null,
  *          pending: {words: string, left: number}|null, pull: Pull|null}} v `up`: rows scrolled up from the end; `news`: what has been said since; `from`: the first
- *          of the pills shown; `english`: what is written goes into English first; `waiting`: another session that needs you @returns {Page & {shown?: number}} `shown`: the pills before the next ones
+ *          of the pills shown; `above`: what is said above the box; `waiting`: another session that needs you @returns {Page & {shown?: number}} `shown`: the pills before the next ones
  */
 function talkPage(v) {
   const { cols, rows, look, s } = v;
@@ -513,10 +519,10 @@ function talkPage(v) {
     return page(f.rows);
   }
   const foot = bare ? new Canvas(cols, 1, look) : c;
-  if (bare) y = 1; else if (v.note || v.pending) y += 1;
+  if (bare) y = v.above ? aboveBox(foot, 1, v.above, 3) : 1; else if (v.note || v.pending) y += 1;
   const shown = v.pills.length ? pills(c, y, v.pills, { above: 1, below: 1, from: v.from }) : 0;
   if (v.pills.length) y += 2;
-  const box = field(foot, y, v.draft, { ground: 'up', stop: v.stop, hint: v.busy ? 'Sending…' : v.hint, most: Math.max(1, Math.min(6, Math.floor(rows / 5))), tab: v.suggest, send: v.english ? 'english' : 'send', go: v.english ? i.lang : i.send, ready: s.state !== 'starting' });
+  const box = field(foot, y, v.draft, { ground: 'up', hint: v.busy ? 'Sending…' : width(v.hint) > cols - 14 ? v.hint.replace(/ while it works$/, '') : v.hint, most: Math.max(1, Math.min(6, Math.floor(rows / 5))), send: 'send', ready: s.state !== 'starting' && !v.busy });
   const all = page(foot.rows, box.cursor);
   // a few words that go away by themselves are said in the row above the box
   return { ...all, ...(bare && all.last !== undefined ? { last: all.last + 1 } : {}), shown };
@@ -541,6 +547,7 @@ function titled(cols, look, title, sub) {
   const [path, ...first] = sub.split(' · ').reverse();
   const said = first.length ? c.put(x + 2, 1, `${first.reverse().join(' · ')} · `, 'soft', { to: cols - 6 }) : x + 2;
   c.put(said, 1, cutPath(path, cols - said - 8), 'dim');
+  c.mid(0, cols, 0, '━━━━━', 'line');
   c.put(cols - 4, 1, look.i.x, 'soft');
   c.hit(cols - 9, 0, 9, 3, 'shut');
   return c;
@@ -552,23 +559,23 @@ function titled(cols, look, title, sub) {
  */
 function tilesPage(under, { cols, look, title, sub = '', list, find = null }) {
   const c = titled(cols, look, title, sub);
-  const y0 = 2;
-  const room = under.rows.length - 1 - y0 - (find ? 1 : 0);
   const half = Math.floor((cols - 3) / 2);
+  // a row under the title, where there is one to spare
+  const y0 = under.rows.length - 4 - (find ? 1 : 0) >= Math.ceil(list.length / 2) * 3 ? 3 : 2;
+  const room = under.rows.length - 1 - y0 - (find ? 1 : 0);
   // with large letters one under another, where their words would not be whole side by side
   const one = list.length <= room && list.some(([, words]) => width(words) > half - 6);
   const lines = one ? list.length : Math.ceil(list.length / 2);
   // as high as they can be with all of them there
-  const high = Math.max(1, Math.min(one ? 2 : 4, Math.floor(room / Math.max(1, lines))));
-  const pad = high === 4 ? 1 : 0;
+  const high = Math.max(1, Math.min(one ? 2 : 3, Math.floor(room / Math.max(1, lines))));
   list.forEach(([sign, words, beside, fg, act], k) => {
     const w = one ? cols - 2 : half;
     const x = one ? 1 : 1 + (k % 2) * (w + 1);
     const y = y0 + (one ? k : Math.floor(k / 2)) * high;
-    if (pad) c.fill(x, y, w, 4, 'up'); else if (!one) c.rect(x, y, w, high, 'up');
-    c.put(x + 2, y + pad, sign, fg);
-    const e = c.put(x + 5, y + pad, cut(words, w - 6), fg === 'rose' ? 'rose' : 'white', { b: true });
-    if (one) c.right(cols - 3, y, cut(beside, cols - 6 - e), 'soft'); else if (high > 1) c.put(x + 5, y + pad + 1, cut(beside, w - 6), 'soft');
+    if (!one) c.rect(x, y, w, Math.min(2, high), 'up');      // with a row between them, where there is one
+    c.put(x + 2, y, sign, fg);
+    const e = c.put(x + 5, y, cut(words, w - 6), fg === 'rose' ? 'rose' : 'white', { b: true });
+    if (one) c.right(cols - 3, y, cut(beside, cols - 6 - e), 'soft'); else if (high > 1) c.put(x + 5, y + 1, cut(beside, w - 6), 'soft');
     c.hit(x, y, w + 1, high, act);
   });
   let y = y0 + lines * high;
@@ -688,9 +695,9 @@ function filesPage(v) {
     if (!v.changed.length && !v.read.length) { for (const l of fold('The agent has touched no files with its own tools yet.', cols - 4)) c.put(2, y++, l, 'soft'); y += 1; }
     if (v.cwd) { c.put(2, y, look.i.folder, 'teal'); c.put(6, y, 'Browse the project', 'teal', { b: true }); c.put(cols - 4, y, look.i.chev, 'dim'); c.hit(0, y, cols, 2, `dir:${v.cwd}`); }
   }
-  const foot = panel(cols, look);
+  const foot = v.note ? panel(cols, look) : new Canvas(cols, 1, look);
   const fy = notes(foot, 1, v.note, null);
-  const box = field(foot, fy, v.find, { hint: 'Find a file by its name', most: 1, sign: look.i.search });
+  const box = field(foot, fy, v.find, { hint: 'Find a file by its name', most: 1, sign: look.i.search, ground: 'up' });
   return { ...compose(rows, head, c.rows, foot.rows, { scroll: v.scroll, blank: blankOf(cols, look), cursor: box.cursor }), places };
 }
 

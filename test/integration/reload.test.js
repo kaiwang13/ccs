@@ -63,6 +63,50 @@ test('a reloaded session has another server and the same agent, and the terminal
   await waitFor(async () => (await status(ctx, one)).claude.status, 15000, 'the new ccsd to have taken the session on');
 });
 
+/** A stand-in for Codex: what it needs it sets once, its page it draws once, and then only what changes in it, more of that than is kept. */
+const CODEX = `#!/usr/bin/env node
+const out = (s) => process.stdout.write(s);
+out('\\x1b[?2004h');
+const page = () => { let s = '\\x1b[2J'; for (let y = 1; y <= 20; y++) s += '\\x1b[' + y + ';1H\\x1b[39;49mpage row ' + y + ' of ' + process.stdout.columns; out(s); };
+page();
+process.stdout.on('resize', page);
+let n = 0;
+process.stdin.setRawMode(true);
+process.stdin.on('data', () => {});
+setInterval(() => { n++; let s = ''; for (let k = 0; k < 200; k++) s += '\\x1b[22;' + (1 + (k % 9)) + 'H\\x1b[38;2;95;95;95m\\x1b[49m' + 'recording'[k % 9] + '\\x1b[39;49m'; out(s + '\\x1b[23;1Htick ' + n + ' '); }, 5);
+for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
+`;
+
+test('a session that has printed more than is kept has its whole screen under the next server, and the modes its agent set', { timeout: 120000, skip }, async (t) => {
+  const ctx = makeCcsEnv(t, { config: { holder: { ringBytes: 65536 } } });
+  ctx.env.CCS_CODEX_BIN = path.join(ctx.home, 'codex');
+  fs.writeFileSync(ctx.env.CCS_CODEX_BIN, CODEX, { mode: 0o755 });
+  assert.equal((await runCcs(ctx, ['new', 'cx', '--agent', 'codex', '--no-attach'])).code, 0);
+  const id = await idOf(ctx, 'cx');
+  const open = () => { const x = spawnInTerminal({ file: process.execPath, args: [path.join(REPO, 'bin/ccs.js'), 'a', 'cx'], env: ctx.env, cwd: ctx.work, cols: 100, rows: 30 }); t.after(() => x.kill()); return x; };
+  const term = open();
+  await term.waitText(/tick \d{2,}/, 30000);
+  const page = async (/** @type {any} */ x) => (await x.screen()).filter((/** @type {string} */ l) => /^page row/.test(l));
+  const before = await page(term);
+  assert.equal(before.length, 20);
+  for (let k = 0; k < 2; k++) {                       // and under the one after that, which has it from this one
+    const { parsedBytes } = await status(ctx, id);
+    await waitFor(async () => (await status(ctx, id)).parsedBytes > parsedBytes + 80000, 20000, 'more output than is kept');
+    const r = await runCcs(ctx, ['reload', 'cx']);
+    assert.equal(r.code, 0, r.stderr);
+    assert.ok((await status(ctx, id)).historyTruncatedBefore > 0, 'it could not be read back from the start');
+    const anew = open();
+    await anew.waitText(/tick \d{2,}/, 20000);
+    await waitFor(async () => (await page(anew)).length === 20, 10000, 'the page').catch(async () => { throw new Error((await anew.screen()).join('\n')); });
+    assert.deepEqual(await page(anew), before);
+    assert.doesNotMatch((await anew.lines()).join('\n'), /\d*;49m|^9m/m, 'no rest of a sequence');
+    assert.equal(anew.term.modes.bracketedPasteMode, true, 'what is pasted there is a paste');
+    await waitFor(async () => JSON.stringify(await page(term)) === JSON.stringify(before), 10000, 'the page in the terminal that was there');
+    anew.kill();
+    await anew.exited;
+  }
+});
+
 test('a session with a long history whose agent is idle is taken over too, and is running at once', { timeout: 120000, skip }, async (t) => {
   // reading megabytes back takes the next server a while, in which ccsd hears of the agent's status and nothing changes it after
   const ctx = makeCcsEnv(t, { echo: { historyLines: 400000 } });

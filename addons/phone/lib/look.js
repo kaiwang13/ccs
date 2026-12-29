@@ -49,7 +49,7 @@ function coloursFor(bg = null) {
 /** Signs a Nerd Font has, and what stands for them in any other. @type {Record<string, [string, string]>} */
 const SIGNS = {
   search: ['\uf002', '⌕'], plus: ['\uf067', '+'], send: ['\uf062', '↑'], stop: ['\uf04d', '■'], term: ['\uf120', '>'], back: ['\uf053', '‹'], more: ['\uf142', '⋮'],
-  check: ['\uf00c', '✓'], x: ['\uf00d', '×'], folder: ['\uf07b', '▸'], spin: ['⠋', '●'], chev: ['\uf054', '›'], down: ['\uf078', '⌄'], up: ['\uf077', '⌃'],
+  check: ['\uf00c', '✓'], x: ['\uf00d', '×'], folder: ['\uf07b', '▸'], spin: ['●', '●'], chev: ['\uf054', '›'], down: ['\uf078', '⌄'], up: ['\uf077', '⌃'],
   lang: ['\u{f05ca}', '⇄'], copy: ['\uf0c5', '⧉'], bolt: ['\uf0e7', '~'], shield: ['\uf132', '!'], ask: ['\uf059', '?'], edit: ['\uf044', '✎'], play: ['\uf04b', '→'],
   power: ['\uf011', '×'], redo: ['\uf01e', '↻'], eye: ['\uf06e', '◉'], desk: ['\uf108', '▭'], reply: ['\uf112', '↩'], bell: ['\uf0a2', '!'], doc: ['\uf0f6', '≡'],
   code: ['\uf121', '#'], diff: ['\uf440', '±'], table: ['\uf0ce', '⊞'], chip: ['\uf2db', '◆'], zip: ['\uf0c4', '↓'], chat: ['\uf075', '❝'],
@@ -149,14 +149,6 @@ class Canvas {
     this.put(x, y + h - 1, `╰${'─'.repeat(w - 2)}╯`, fg);
   }
 
-  /** @param {number} x @param {number} y @param {number} w @param {number} h @param {string} bg */
-  fill(x, y, w, h, bg) {
-    this.rect(x + 1, y + 1, w - 2, h - 2, bg);
-    this.put(x, y, `▗${'▄'.repeat(w - 2)}▖`, bg);
-    for (let j = y + 1; j < y + h - 1; j++) { this.put(x, j, '▐', bg); this.put(x + w - 1, j, '▌', bg); }
-    this.put(x, y + h - 1, `▝${'▀'.repeat(w - 2)}▘`, bg);
-  }
-
   /** @param {number} x @param {number} y @param {string} text @param {string} fg @param {string} bg @param {{b?: boolean, act?: string|null}} [o] */
   pill(x, y, text, fg, bg, { b = false, act = null } = {}) {
     const [l, r] = this.look.round;
@@ -212,6 +204,20 @@ function lit(row, act, look) {
   return { hits: row.hits, cells: row.cells.map((k, x) => (on.some((h) => x >= h.from && x <= h.to) ? { ...k, bg: look.c.teal, fg: look.c.ink } : k)) };
 }
 
+/** The row while what does `act` is held: the button brighter, in its own shape, and not all that counts as it for a finger. @param {Row} row @param {string} act @param {Look} look @returns {Row} */
+function held(row, act, look) {
+  const on = row.hits.filter((h) => h.act === act);
+  const plain = [look.c.page, look.c.card, look.c.up];
+  const ends = look.round;
+  if (!on.length) return row;
+  const up = (/** @type {string} */ c) => mix(look.c.white, c, 0.3);
+  return { hits: row.hits, cells: row.cells.map((k, x) => {
+    if (!on.some((h) => x >= h.from && x <= h.to)) return k;
+    if (ends.includes(k.ch)) return plain.includes(k.fg) ? k : { ...k, fg: up(k.fg) };
+    return plain.includes(k.bg) ? (k.ch === ' ' ? k : { ...k, fg: up(k.fg) }) : { ...k, bg: up(k.bg) };
+  }) };
+}
+
 /** @param {Cell[]} cells */
 function sent(cells) {
   let out = '';
@@ -265,4 +271,4 @@ function touched(rows, x, y) {
   return act;
 }
 
-module.exports = { pills, touched, Canvas, lookFor, light, cut, cutPath, fold, faded, lit, textOf, changeOf, actAt, width };
+module.exports = { held, pills, touched, Canvas, lookFor, light, cut, cutPath, fold, faded, lit, textOf, changeOf, actAt, width };

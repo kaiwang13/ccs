@@ -16,7 +16,7 @@ const path = require('node:path');
 const { StringDecoder } = require('node:string_decoder');
 const sdk = require('../../../src/addon/sdk.js');
 const P = require('./pages.js');
-const { lookFor, lit, textOf, changeOf, touched, width } = require('./look.js');
+const { lookFor, held, lit, textOf, changeOf, touched, width } = require('./look.js');
 const { Files, Reading, readText, changesBody, inFolder, short, size, MARKDOWN } = require('./files.js');
 const { screenRows } = require('./screen.js');
 const { Talk, brief, codeIn, sayable, translatable } = require('./talk.js');
@@ -41,7 +41,7 @@ const PULL = { search: 8, close: 10, next: 14 };
 const UNDO = { steps: 3, ms: 900 };
 /** What the gestures and keys do, for the page that says so. @type {[string, string][]} */
 const GESTURES = [['Swipe', 'scroll; reading on hides the buttons of a file'], ['Pull down the list', 'look for a session'], ['Pull past the end', 'the next session that has something for you'],
-  ['Pull down a file', 'close it'], ['Tap a file’s text', 'lower half a page on, upper half a page back'], ['Double tap, or tab', 'take what is suggested; or where the last answer begins'], ['Hold, drag sideways', 'back, or to the files'],
+  ['Pull down a file', 'close it'], ['Tap a file’s text', 'lower half a page on, upper half a page back'], ['Tab', 'take what is suggested, while something is'], ['Double tap, or ^L', 'Chinese, or as it was written'], ['Tap EN above the box', 'send it as you wrote it'], ['Hold, drag sideways', 'back, or to the files'],
   ['Tap the name', 'the sessions you were in last'], ['Tap a badge', 'a session’s buttons, in the list'], ['Tap an answer', 'copy, quote, Chinese or the original'], ['shift tab', 'the next mode'], ['/', 'commands, by name'], ['^C', 'stop the agent'], ['esc', 'back']];
 /** How much of the agent's screen and what scrolled off it can be scrolled through. */
 const SCREEN_ROWS = 150;
@@ -49,17 +49,21 @@ const SCREEN_ROWS = 150;
 const COPY_MOST = 200 * 1024;
 const REPLIES = ['Continue', 'Run the tests', 'Commit it'];
 const HAN = /\p{Script=Han}/u;
-/** What a sign that turns goes through, how fast, and for how long after you did something: a phone's radio is not to be kept awake. */
-const TURNS = { signs: ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'], ms: 250, idle: 20000 };
+/** What is offered to say to a question that ends an answer, when the agent suggests nothing. */
+const YES = 'Yes, go ahead.';
+/** How long you pause before what you write is put in English to be seen. */
+const PAUSE = 600;
+/** What the dot of something at work goes through, how fast, and for how long after you did something: a phone's radio is not to be kept awake. */
+const TURNS = { signs: ['●', '●', '•', '·', '•'], ms: 300, idle: 20000 };
 /** What is not done at once shows that it was tapped. */
-const SLOW = /^(?:short|cmd|mode|stop|reply|answer|refuse|english|send|typed|create|start|halt|nudge|copy|copyfile|copypath|code|terminal|screen|restart|kill|remove)(?::|$)/;
+const SLOW = /^(?:short|cmd|mode|stop|reply|answer|refuse|send|typed|create|start|halt|nudge|copy|copyfile|copypath|code|terminal|screen|restart|kill|remove)(?::|$)/;
 const PRESSED_MS = 140;
 /** After so long with nothing written what comes is of another turn. */
 const IDLE_MS = 30 * 60000;
 /** How long after the connection was lost it goes on where it was. */
 const AGAIN_MS = 60 * 60000;
 /** One of these is at the foot of the list, the first few times. */
-const TIPS = ['Tap a badge for a session’s buttons', 'Pull down to look for a session', 'Tap the name in a conversation to switch', 'Double tap: where the last answer begins', 'All gestures'];
+const TIPS = ['Tap a badge for a session’s buttons', 'Pull down to look for a session', 'Tap the name in a conversation to switch', 'Double tap: Chinese, or as it was written', 'All gestures'];
 /** Terminals that draw a Nerd Font's icons whatever font they are set to. */
 const HAS_ICONS = /ghostty|wezterm|kitty|termius/i;
 /** Terminals of phones, where Tab is a double tap from the start. */
@@ -72,9 +76,9 @@ const TOUCHED = /^(?:libghostty|termius)\b/i;
  *           an open file; `zh`: it is read in Chinese; `bare`: with nothing at its foot */
 /** @typedef {{s: Session, conv: sdk.Conversation, talk: Talk, files: Files, up: number, was: number, news: number, question: Question|null, busy: boolean, mode: string|null,
  *             tab: string, from: string, opened: string[], shown: Map<string, Shown>, dir: any, find: Draft, hits: string[]|null, fileScroll: number, fileSel: string|null,
- *             sheet: string|null, sheetScroll: number, typed: Draft|null, screen: string|null, hint: string|null, pillsFrom: number, pillsNext: number, promptAt: number, lastAt: number, read: boolean, turned?: boolean, englished?: boolean, suggested?: string|null, taken?: {text: string, shown: string}}} Open
+ *             sheet: string|null, sheetScroll: number, typed: Draft|null, screen: string|null, hint: string|null, pillsFrom: number, pillsNext: number, promptAt: number, lastAt: number, read: boolean, turned?: boolean, way?: 'en'|'typed', free?: boolean, suggested?: string|null, taken?: {text: string, shown: string}}} Open
  *           `tab`: chat, files, or a file's path, which was opened `from` one of these; `up`: how far it is scrolled up, `was` before the end was gone to, and `news`: what
- *           has been said since; `englished`: what is written has been put in English, though a name in it may be Chinese; `suggested`: what the agent suggests to say next, and `taken`, what was put in the box of it; `typed`: what a command is looked for with; `screen`: what is on the agent's, while that is shown */
+ *           has been said since; `way`: how what is written in Chinese goes out, once that was chosen; `free`: the agent waits for what you say; `suggested`: what the agent suggests to say next, and `taken`, what was put in the box of it; `typed`: what a command is looked for with; `screen`: what is on the agent's, while that is shown */
 
 /** The first line of a text, as a list shows it: without what lays it out. @param {string} s */
 const oneLine = (s) => (s.split('\n').find((l) => l.trim() && !/^\s*(?:```|\|?[-:| ]+\|?$)/.test(l)) || '').replace(/^[\s#>*-]+|[*`_]{1,3}(?=\S)|(?<=\S)[*`_]{1,3}/g, '').trim();
@@ -145,6 +149,8 @@ class App {
     /** @type {P.Item[]} the sessions there are to switch to, while they are shown */ this.others = [];
     /** What has been put in Chinese, and what is being. @type {Map<string, string>} */ this.known = new Map();
     /** Suggestions that could not be put in Chinese. @type {Set<string>} */ this.untold = new Set();
+    this.known.set(YES, '好，就这么做。');
+    /** What you wrote in Chinese, in English. @type {Map<string, {en: string, error: string, asked: Promise<string>}>} */ this.inEnglish = new Map();
     /** @type {Set<string>} */ this.asked = new Set();
     /** @type {ReturnType<typeof sdk.translator>|null} */ this.translator = null;
     /** The terminal sends taps, so that Tab is a double one. */ this.touch = false;
@@ -220,8 +226,8 @@ class App {
     } else {
       const waiting = this.all.find((s) => s.state === 'needs' && s.id !== o.s.id);
       const agent = o.s.agent === 'codex' ? 'Codex' : 'Claude';
-      page = P.talkPage({ ...v, talk: o.talk.rows(cols, look, { zh, clock: this.clock }), english: this.goesEnglish(), suggest: (this.suggestion() || { shown: '' }).shown, up: o.up, news: o.news, draft: this.draft(), question: o.question, busy: o.busy, reading: !o.read, thinking: working && o.read && !o.up && !o.talk.busy(), stop: working, pills: this.chatPills(), from: o.pillsFrom,
-        hint: o.s.state === 'starting' ? 'It is starting…' : o.hint || `Message ${agent}`, waiting: waiting && !o.question ? waiting.name : null, pending, pull });
+      page = P.talkPage({ ...v, talk: o.talk.rows(cols, look, { zh, clock: this.clock }), above: this.aboveBox(), up: o.up, news: o.news, draft: this.draft(), question: o.question, busy: o.busy, reading: !o.read, thinking: working && o.read && !o.up && !o.talk.busy(), pills: this.chatPills(), from: o.pillsFrom,
+        hint: o.s.state === 'starting' ? 'It is starting…' : o.hint || (working ? `Message ${agent} while it works` : `Message ${agent}`), waiting: waiting && !o.question ? waiting.name : null, pending, pull });
       o.pillsNext = page.shown || 0;
     }
     if (note && !long) page = P.toastOn(page, note, look);
@@ -237,15 +243,56 @@ class App {
   /** How a time is said in a conversation. */
   clock = (/** @type {number} */ ms) => sdk.clock(ms, this.env);
 
-  /** What is written in Chinese is put in English first, while answers are read in Chinese: the button that sends does that before. */
-  goesEnglish() { return this.zh && this.inChinese() && !!this.open && !this.open.englished && !this.asTaken() && HAN.test(this.draft().text()); }
+  /** Whether what is written is in Chinese and could go out in English. */
+  hasWay() { return this.zh && !!this.open && !this.asTaken() && HAN.test(this.draft().text()); }
+
+  /** Whether it does: as it was last chosen in this session, and until then as answers are read. */
+  goesEnglish() { const { way } = this.open || {}; return this.hasWay() && (way === undefined ? this.inChinese() : way === 'en'); }
+
+  /** What is written, in English, once it is: it is put so while you pause, so that you see what goes out and it goes at once. @param {string} text */
+  wantEnglish(text) {
+    if (this.inEnglish.has(text) || this.timers.english) return;
+    this.timers.english = setTimeout(() => {
+      this.timers.english = undefined;
+      const now = this.draft().text().trim();
+      if (this.open && this.goesEnglish() && now && now !== text) { this.wantEnglish(now); return; }
+      if (this.open && now === text) void this.toEnglish(text).catch(() => {});
+    }, PAUSE);
+  }
+
+  /** @param {string} text @returns {Promise<string>} */
+  toEnglish(text) {
+    const known = this.inEnglish.get(text);
+    if (known && !known.error) return known.asked;
+    if (!this.translator) this.translator = sdk.translator({ env: this.env });
+    /** @type {{en: string, error: string, asked: Promise<string>}} */ const it = { en: '', error: '', asked: Promise.resolve('') };
+    it.asked = this.translator.translate(text, 'en').then((en) => { it.en = en.trim(); this.keepChinese(it.en, text); this.draw(); return it.en; },
+      (e) => { it.error = e.message || String(e); this.draw(); throw e; });
+    if (this.inEnglish.size > 40) this.inEnglish.clear();
+    this.inEnglish.set(text, it);
+    return it.asked;
+  }
+
+  /** What is said above the box: what the agent suggests to say, or in what language what is written goes out. @returns {import('./pages').Above|null} */
+  aboveBox() {
+    const it = this.suggestion();
+    if (it) return { key: 'tab', on: true, words: it.shown, act: 'suggest' };
+    if (!this.hasWay()) return null;
+    if (!this.goesEnglish()) return { key: '中', on: false, words: 'goes out as you wrote it', act: 'way', quiet: true };
+    const text = this.draft().text().trim();
+    const en = this.inEnglish.get(text);
+    if (!en) this.wantEnglish(text);
+    return en && en.en ? { key: 'EN', on: true, words: en.en, act: 'edit', keyAct: 'way' }
+      : { key: 'EN', on: true, words: en && en.error ? `not translated: ${en.error}` : '…', act: 'way', quiet: true };
+  }
 
   /** What the agent suggests to say next, for an empty box: as it is, and as it is shown, which is in Chinese while that is what is read. Null while there is none, or its Chinese is on
    *  the way. @returns {{text: string, shown: string}|null} */
   suggestion() {
     const o = this.open;
-    if (!o || !o.suggested || o.hint || o.question || this.draft().text()) return null;
-    const text = o.suggested;
+    if (!o || o.hint || o.question || this.draft().text() || o.busy) return null;
+    const text = o.suggested || (o.free && o.talk.asksYes() ? YES : '');
+    if (!text) return null;
     if (!this.zh || !this.inChinese() || !sayable(text) || this.untold.has(text)) return { text, shown: text };
     const shown = this.known.get(text);
     if (shown !== undefined) return { text, shown };
@@ -260,6 +307,14 @@ class App {
     this.open.taken = it;
     this.drafts.set(this.open.s.id, new Draft(it.shown));
     this.draw();
+    return true;
+  }
+
+  /** Takes back what a double tap has put there, when it is still only that. @returns {boolean} whether it was */
+  putBack() {
+    if (this.asTaken() === null || !this.open) return false;
+    this.open.taken = undefined;
+    this.drafts.set(this.open.s.id, new Draft());
     return true;
   }
 
@@ -315,7 +370,7 @@ class App {
     this.gone = this.gone.filter((g) => g.until > this.drawnAt - THERE_MS);
     if (before.length && this.drawnAt - this.handAt > 100) this.gone.push({ rows: before, until: this.drawnAt });
     const on = this.pressed || this.focus;
-    const rows = on ? page.rows.map((r) => lit(r, on, this.look)) : page.rows;
+    const rows = on ? page.rows.map((r) => (this.pressed ? held : lit)(r, on, this.look)) : page.rows;
     // only the rows that changed, and all at once where the terminal can: a phone's line is slow
     const texts = rows.map(textOf);
     let s = moved(this.drawn, texts);
@@ -495,6 +550,7 @@ class App {
     o.s = q && s.state !== 'needs' ? { ...s, state: 'needs' } : s;
     o.question = q;
     o.mode = mode;
+    o.free = !!free;
     o.suggested = suggested;
     if (s.ended && o.screen !== null) { this.stop('screen'); o.screen = null; o.up = 0; }   // it has none any more
     this.tell();
@@ -920,7 +976,6 @@ class App {
     const { i } = this.look;
     /** @type {P.Pill[]} */ const out = [];
     if (o.s.state === 'working') out.push([i.stop, 'Stop', 'rose', 'stop']);
-    if (this.zh && !this.goesEnglish() && !this.asTaken() && HAN.test(this.draft().text())) out.push([i.lang, 'To English', 'teal', 'english']);
     out.push(['/', 'Commands', 'indigo', 'commands']);
     if (o.mode !== null) out.push([i.bolt, o.mode ? o.mode[0].toUpperCase() + o.mode.slice(1) : 'Mode', 'amber', 'mode']);
     if (o.s.state === 'working') out.push([i.term, 'Screen', 'sky', 'screen']);
@@ -955,7 +1010,7 @@ class App {
     const { i } = this.look;
     const twice = (/** @type {string} */ act, /** @type {string} */ words) => (this.sure === act ? 'tap again to do it' : words);
     if (o.s.ended) return [[i.play, 'Start it again', 'it goes on from here', 'teal', 'start'], [i.x, 'Remove it', twice('remove', 'its talk is kept'), 'rose', 'remove']];
-    return [['/', 'Commands', 'and replies', 'indigo', 'commands'], ...(o.mode !== null ? [/** @type {P.Tile} */ ([i.bolt, 'Change the mode', o.mode && `now ${o.mode}`, 'amber', 'mode'])] : []),
+    return [...(o.s.state === 'working' ? [/** @type {P.Tile} */ ([i.stop, 'Stop its work', 'the session stays', 'rose', 'stop'])] : []), ['/', 'Commands', 'and replies', 'indigo', 'commands'], ...(o.mode !== null ? [/** @type {P.Tile} */ ([i.bolt, 'Change the mode', o.mode && `now ${o.mode}`, 'amber', 'mode'])] : []),
       [i.term, 'Its own screen', 'for its menus', 'sky', 'screen'], [i.desk, 'Real terminal', o.s.attached ? `${o.s.attached} attached now` : 'narrows your desktop', 'soft', 'terminal'],
       ...(this.zh ? [/** @type {P.Tile} */ ([i.lang, this.inChinese() ? 'Read as written' : 'Read in Chinese', 'every answer', 'teal', 'chinese'])] : []),
       [i.redo, 'Restart', twice('restart', 'it goes on from here'), 'amber', 'restart'], [i.power, 'Stop the session', twice('kill', 'and its agent'), 'rose', 'kill'], [i.ask, 'Gestures', 'and keys', 'soft', 'help']];
@@ -1002,6 +1057,12 @@ class App {
     if (verb === 'nextfile') { const [first, ...rest] = o.opened; o.opened = [...rest, first]; o.tab = first; return this.toTab(first); }
     if (verb === 'chinese') return this.turnChinese();
     if (verb === 'suggest') return void this.takeSuggestion();
+    if (verb === 'way') { o.way = this.goesEnglish() ? 'typed' : 'en'; return this.draw(); }
+    if (verb === 'edit') {
+      const en = this.inEnglish.get(this.draft().text().trim());
+      if (en && en.en) { this.drafts.set(o.s.id, new Draft(en.en)); o.way = 'typed'; }      // a name in it may be Chinese, and stays
+      return this.draw();
+    }
     if (verb === 'filezh') { const f = this.shown(o.tab); f.zh = !f.zh; return this.draw(); }
     if (verb === 'tab') return this.toTab(arg);
     if (verb === 'file') return this.openFile(arg);
@@ -1144,15 +1205,6 @@ class App {
       if (o.s.state === 'starting') throw new Error('It is still starting: send it in a moment');
       this.soon(text, async () => { await this.alone(o.s); await sdk.say(o.s, text, LABEL); o.talk.sending(text); o.up = 0; });
       return;
-    } else if (verb === 'english') {
-      const d = this.draft();
-      if (!this.translator) this.translator = sdk.translator({ env: this.env });
-      const { translator } = this;
-      const en = /** @type {string} */ (await busy(() => translator.translate(d.text(), 'en')));
-      this.keepChinese(en, d.text());
-      this.drafts.set(o.s.id, new Draft(en));
-      o.englished = true;
-      this.say('In English: send it, or change it first');
     } else if ((verb === 'answer' || verb === 'refuse') && o.question) {
       const q = o.question;
       const choice = verb === 'answer' ? q.options.find((x) => x.key === arg) : q.options.find((x) => /^no\b/i.test(x.label));
@@ -1195,17 +1247,28 @@ class App {
     const o = this.open;
     if (!o || o.question) return;
     const d = this.draft();
-    const text = (this.asTaken() || d.text()).trim();
-    if (!text) return;
+    const written = d.text().trim();
+    if (!written || o.busy) return;
     // an agent that is not reading yet would lose it
     if (o.s.state === 'starting') throw new Error('It is still starting: send it in a moment');
     await this.alone(o.s, true);
+    let text = (this.asTaken() || written).trim();
     o.busy = true;
-    this.drafts.set(o.s.id, new Draft());
     this.draw();
-    try { await sdk.say(o.s, text, LABEL); } catch (e) {
-      this.drafts.set(o.s.id, d);   // nothing was typed: it is still yours to send
-      throw e;
+    try {
+      if (this.goesEnglish()) {
+        try { text = await this.toEnglish(written); } catch (e) {
+          o.way = 'typed';
+          throw new Error(`Not translated: ${/** @type {Error} */ (e).message}. Send again to send it as you wrote it.`);
+        }
+        if (this.draft().text().trim() !== written) return;      // you went on writing
+      }
+      this.drafts.set(o.s.id, new Draft());
+      this.draw();
+      try { await sdk.say(o.s, text, LABEL); } catch (e) {
+        this.drafts.set(o.s.id, d);   // nothing was typed: it is still yours to send
+        throw e;
+      }
     } finally { o.busy = false; }
     o.talk.sending(text);
     o.suggested = null;
@@ -1368,7 +1431,7 @@ class App {
     return undefined;
   }
 
-  /** A double tap: to where the last answer begins, and to its end; in the list, to what has something for you. */
+  /** A double tap: in Chinese, or as it was written; with nothing that translates to where the last answer begins, and to its end. In the list, to what has something for you. */
   doubled() {
     const o = this.open;
     if (!o) {
@@ -1377,6 +1440,8 @@ class App {
       return next ? void this.show(next) : this.say('Nothing needs you');
     }
     if (o.sheet || this.help) return this.back();
+    if (this.zh && o.tab === 'chat') { this.putBack(); return this.turnChinese(); }
+    if (this.zh && o.tab !== 'files') return void this.act('filezh');
     if (o.tab !== 'chat' || o.question) return undefined;
     if (o.up) { o.up = 0; o.news = 0; return this.draw(); }
     const row = o.talk.lastAnswer();
@@ -1448,6 +1513,7 @@ class App {
     }
     if (key === 'back-tab') return o && o.mode !== null && !o.question ? void this.act('mode') : undefined;
     if (key === 'tab' && o && !o.sheet && o.tab === 'chat' && o.screen === null && !o.up && !this.focus && this.takeSuggestion()) return undefined;
+    if (key === 'language') return o && this.zh ? this.turnChinese() : undefined;
     if (key === 'tab' && this.touch) return this.doubled();
     if (!o) return this.keyOnList(key);
     if (o.sheet === 'commands' && o.typed) {
@@ -1535,7 +1601,6 @@ class App {
     // a slash first is for a command
     if (text === '/' && !this.draft().text()) { Object.assign(o, { sheet: 'commands', sheetScroll: 0, typed: new Draft('/') }); return this.draw(); }
     this.draft().insert(text);
-    if (HAN.test(text)) o.englished = false;
     return this.draw();
   }
 

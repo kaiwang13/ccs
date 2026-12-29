@@ -81,6 +81,9 @@ module.exports = {
   capabilities,
   /** The key that opens what is in Codex's input in an editor (VISUAL, else EDITOR): Ctrl+G, open_external_editor. */
   draftKey: '\x07',
+  /** The modes it sets as it starts, for a server that cannot read back so far (nmux's `recover`). It draws only what changes on its
+   * page, and all of it for another width. */
+  recover: { modes: '\x1b[?2004h\x1b[?1004h\x1b[>7u', nudge: true },
   mode: null,
   input: { sign: '›', ruled: false, coloured: true, suggests: false },   // what it says there while it is empty is dim
   commands: [{ name: 'Continue', say: 'continue' }, { name: 'Change the model', say: '/model', screen: true },

@@ -576,7 +576,7 @@ test('the name of a session leads to those you were in last, at a desk or here, 
   a.app.all = /** @type {any} */ ([o.s, session('long ago', 'idle', { usedAtMs: 1000 }), session('here lately', 'idle', { usedAtMs: 2000 }), session('at the desk', 'working', { attached: 1 }), session('ended', 'stopped')]);
   a.app.prefs = { visits: { 'id-here lately': Date.now() - 1000 } };
   assert.deepEqual(a.app.lately().map((s) => s.name), ['at the desk', 'here lately', 'long ago']);
-  const y = a.app.view.rows.findIndex((r) => /‹ {2}s /.test(plain(r)));
+  const y = a.app.view.rows.findIndex((r) => /‹ {2}● s /.test(plain(r)));
   assert.equal(actAt(a.app.view.rows[y], 2), 'back');
   assert.equal(actAt(a.app.view.rows[y], 5), 'switch');
   a.app.others = a.app.lately().map((s) => ({ s, line: 'x', kind: P.groupOf({ s }), at: NOW, fresh: false }));
@@ -711,9 +711,9 @@ test('with letters of any size every button is there: words give way to signs, a
       const where = `at ${cols}×${rows} in ${name}`;
       for (const state of ['working', 'idle', 'needs']) {
         const s = session(name, state);
-        const v = { cols, rows, s, zh: true, files: 12, talk: talk.rows(cols, LOOK, { zh: true }), pills: [], stop: state === 'working' };
+        const v = { cols, rows, s, zh: true, files: 12, talk: talk.rows(cols, LOOK, { zh: true }), pills: [] };
         const p = chat(v);
-        has(p, ['back', 'switch', 'tab:files', 'chinese', 'menu', ...(state === 'working' ? ['stop'] : []), ...['copy', 'zh', 'quote', 'code'].map((a) => `${a}:${talk.chosen}`)], where);
+        has(p, ['back', 'switch', 'tab:files', 'chinese', 'menu', ...['copy', 'zh', 'quote', 'code'].map((a) => `${a}:${talk.chosen}`)], where);
         const bar = plain(p.rows[0]);
         assert.ok(bar.includes(name.slice(0, 5)), `${where}: ${bar}`);
         assert.doesNotMatch(bar, /working|idle|needs you|2m/);
@@ -731,18 +731,119 @@ test('with letters of any size every button is there: words give way to signs, a
   function v2(/** @type {number} */ cols, /** @type {number} */ rows) { return { cols, rows, pills: [] }; }
 });
 
-test('the box stands on the page by itself: two rows, its button what there is to do', () => {
+test('the box stands on the page by itself: two rows, and one button, which sends and is always there', () => {
   const p = (/** @type {object} */ more) => chat({ pills: [], talk: [], ...more });
   assert.match(plain(p({}).rows[30]), /^ ▐ Message Claude .* ↑ +▌ $/);
   assert.equal(plain(p({}).rows[29]).trim(), '');
   assert.equal(p({}).last, 29);                                                // where a few words are said, over nothing
-  assert.equal(tap(p({ stop: true }), /■/), 'stop');
-  assert.equal(tap(p({ stop: true, draft: new Draft('and one more') }), /↑/), 'send');       // to an agent at work, too
-  assert.equal(tap(p({ suggest: 'run the tests' }), / tab /), 'suggest');
-  assert.match(plain(p({ suggest: 'run the tests' }).rows[30]), /run the tests/);
-  const long = p({ suggest: 'one two three four five six seven eight nine ten eleven twelve thirteen' });
-  assert.match(long.rows.slice(-2).map(plain).join(' '), /one two .*thirteen/s);
-  assert.equal(tap(p({ english: true, draft: new Draft('你好') }), /⇄/), 'english');
+  const at = (/** @type {{rows: Row[]}} */ page) => plain(page.rows[page.rows.length - 1]).indexOf('↑');
+  for (const more of [{}, { s: session('s', 'working') }, { draft: new Draft('x') }, { draft: new Draft('a\nb') }, { above: { key: 'EN', on: true, words: 'x', act: 'edit' } }]) assert.equal(at(p(more)), at(p({})), 'it stays where it is');
+  assert.equal(tap(p({ s: session('s', 'working'), draft: new Draft('and one more') }), /↑/), 'send');       // to an agent at work, too
+  assert.ok(!p({ s: session('s', 'working') }).rows.some((r) => r.hits.some((h) => h.act === 'stop')), 'nothing beside it stops the agent');
+  assert.match(plain(p({ hint: 'Message Claude while it works', cols: 38 }).rows[30]), /Message Claude +↑/);
+});
+
+test('above the box is what goes out, or what could be said, each with what a tap on it does', () => {
+  const p = (/** @type {object} */ above, cols = 47) => chat({ cols, pills: [], talk: [], draft: new Draft(), above });
+  const en = p({ key: 'EN', on: true, words: 'Check the units as well.', act: 'edit', keyAct: 'way' });
+  assert.equal(tap(en, /Check the units/), 'edit');
+  assert.equal(tap(en, /EN/), 'way');
+  assert.equal(tap(p({ key: 'tab', on: true, words: 'run the tests', act: 'suggest' }), / tab /), 'suggest');
+  const long = p({ key: 'tab', on: true, words: 'word '.repeat(60), act: 'suggest' });
+  assert.equal(long.rows.filter((r) => /word/.test(plain(r))).length, 3);
+  assert.match(plain(long.rows[27]) + plain(long.rows[28]) + plain(long.rows[29]), /…/);
+});
+
+test('nothing is drawn with characters half a row high, which leave lines in some terminals', () => {
+  const talk = new Talk('/x');
+  talk.take([{ kind: 'prompt', key: 'a', text: 'one\ntwo' }, { kind: 'text', key: 'b', text: 'three' }]);
+  const v = { cols: 47, rows: 29, look: LOOK, note: '', s: session('s', 'working'), zh: true, files: 2 };
+  const under = chat({ ...v, talk: talk.rows(47, LOOK) });
+  for (const p of [under, chat({ ...v, question: PERMISSION }), chat({ ...v, note: 'a note' }), list({ cols: 47, items: [item('a', 'needs', 0, { asks: PERMISSION }), item('b', 'idle')] }),
+    P.tilesPage(under, /** @type {any} */ ({ ...v, title: 'x', list: [['x', 'One', 'two', 'teal', 'a'], ['x', 'Two', 'x', 'rose', 'b']] }))]) {
+    for (const r of p.rows) assert.doesNotMatch(plain(r), /[▀▄▗▖▝▘]/);
+  }
+});
+
+test('while a button is held only it is brighter, in its own shape, and not all that counts as it', () => {
+  const { held } = require('../../addons/phone/lib/look.js');
+  const page = chat({ pills: [], talk: [], draft: new Draft('x') });
+  const row = page.rows[30];
+  const lit = held(row, 'send', LOOK);
+  const changed = lit.cells.map((k, x) => (k.bg !== row.cells[x].bg || k.fg !== row.cells[x].fg ? x : -1)).filter((x) => x >= 0);
+  const at = plain(row).indexOf('↑');
+  assert.deepEqual(changed, [at - 2, at - 1, at, at + 1, at + 2]);
+  assert.deepEqual(held(page.rows[29], 'send', LOOK).cells, page.rows[29].cells);       // the row above counts as it, and stays dark
+});
+
+/** One in a conversation, with what translates, on a clock of its own. @param {(text: string, to: string) => Promise<string>} translate @param {object} [more] */
+function writing(translate, more = {}) {
+  const a = opened(more);
+  const { app } = a;
+  /** @type {string[]} */ const asked = [];
+  app.zh = true;
+  app.keepPrefs = () => {};
+  app.keepChinese = (/** @type {string} */ en, /** @type {string} */ zh) => { app.known.set(en, zh); };
+  app.translator = /** @type {any} */ ({ translate: (/** @type {string} */ text, /** @type {string} */ to) => { if (to === 'en') asked.push(text); return translate(text, to); } });
+  return { ...a, asked, o: /** @type {any} */ (app.open) };
+}
+
+test('what is written in Chinese is seen in English while you pause, and that goes out; or as it was written, at a tap', async () => {
+  const a = writing(async (t) => `EN(${t})`);
+  a.app.text('更新');
+  a.app.text('文档');
+  assert.deepEqual(a.app.aboveBox(), { key: 'EN', on: true, words: '…', act: 'way', quiet: true });
+  assert.deepEqual(a.asked, []);
+  await wait(750);
+  assert.deepEqual(a.asked, ['更新文档'], 'once, when it is all there');
+  assert.deepEqual(a.app.aboveBox(), { key: 'EN', on: true, words: 'EN(更新文档)', act: 'edit', keyAct: 'way' });
+  await a.app.does('way');
+  assert.equal(a.app.goesEnglish(), false);
+  assert.equal(/** @type {any} */ (a.app.aboveBox()).key, '中');
+  await a.app.does('way');
+  await a.app.does('edit');                                                   // to change the English itself
+  assert.equal(a.app.draft().text(), 'EN(更新文档)');
+  assert.equal(a.app.goesEnglish(), false, 'what is English now is not put in English again');
+  a.app.drafts.clear();
+  a.app.text('plain English');
+  assert.equal(a.app.aboveBox(), null, 'which goes as it is, with nothing in the way');
+  a.stop();
+});
+
+test('Tab takes what is suggested; a double tap, which is the same key, changes the language, and puts back what it took', () => {
+  const a = writing(async (t) => `中(${t})`, { suggested: 'run the tests' });
+  a.app.known.set('run the tests', '跑测试');
+  assert.equal(/** @type {any} */ (a.app.aboveBox()).words, '跑测试');
+  a.app.key('tab');
+  assert.equal(a.app.draft().text(), '跑测试');
+  assert.equal(a.app.inChinese(), true);
+  a.app.key('tab');                                                           // it was a double tap, and meant the other thing
+  assert.equal(a.app.draft().text(), '');
+  assert.equal(a.app.inChinese(), false);
+  a.o.suggested = null;
+  a.app.key('tab');
+  assert.equal(a.app.inChinese(), true);
+  a.app.text('half a thought');
+  a.app.key('tab');
+  assert.equal(a.app.draft().text(), 'half a thought');
+  assert.equal(a.app.inChinese(), false);
+  a.app.input('\x0c');                                                        // and a key of its own
+  assert.equal(a.app.inChinese(), true);
+  a.stop();
+});
+
+test('a yes is offered to an answer that ends in a question a yes answers, when the agent suggests nothing', () => {
+  const yes = (/** @type {string} */ text, more = []) => { const t = new Talk('/x'); t.take([{ kind: 'text', key: 'a', text }, .../** @type {any[]} */ (more)]); return t.asksYes(); };
+  for (const t of ['All pass.\n\nShall I push both branches?', 'Do you want me to go on?', 'Done. Should I commit it?', '都好了。要我提交吗？', '**Shall I commit this?**']) assert.equal(yes(t), true, t);
+  for (const t of ['Shall I push now or wait?', 'Which one?', 'What is next?', 'It is done.', 'Shall I? No, I will wait.', '现在提交还是等一等吗？']) assert.equal(yes(t), false, t);
+  assert.equal(yes('Shall I go on?', [{ kind: 'prompt', key: 'b', text: 'yes' }]), false);
+  const a = writing(async (t) => t, { free: true });
+  a.o.talk.take([{ kind: 'text', key: 'q', text: 'Shall I go on?' }]);
+  assert.deepEqual(a.app.suggestion(), { text: 'Yes, go ahead.', shown: '好，就这么做。' });
+  a.o.suggested = 'push it';
+  a.app.known.set('push it', '推送');
+  assert.deepEqual(a.app.suggestion(), { text: 'push it', shown: '推送' }, 'what the agent suggests comes first');
+  a.stop();
 });
 
 test('how long it has worked is since its turn began, whatever began that', () => {

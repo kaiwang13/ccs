@@ -58,8 +58,12 @@ function lay(p, cols, look, { cwd, chosen, zh, sent }) {
     const long = all.length > YOURS;
     const rows = long && !p.open ? [...all.slice(0, YOURS - 1), `${i.down}  ${all.length - YOURS + 1} more lines`] : all;
     const w = Math.max(...rows.map(width)) + 4;
-    c.fill(cols - 2 - w, 0, w, rows.length + 2, 'me');
-    rows.forEach((r, y) => c.put(cols - w, y + 1, r, long && !p.open && y === rows.length - 1 ? 'teal' : 'meText'));
+    const [x, last] = [cols - 2 - w, rows.length - 1];
+    if (rows.length === 1) c.pill(x, 0, ` ${rows[0]} `, 'meText', 'me');
+    else {
+      c.rect(x, 0, w, rows.length, 'me');
+      rows.forEach((r, y) => c.put(x + 2, y, r, long && !p.open && y === last ? 'teal' : 'meText'));
+    }
     if (long || able) c.hit(cols - 2 - w, 0, w, c.h, `${long ? 'whole' : 'mine'}:${p.n}`);
     if (sent) c.right(cols - 3, c.h, `${i.check} sent, not read yet`, 'dim');
     return c.rows;
@@ -167,6 +171,15 @@ class Talk {
     if (!this.seen) return null;
     const at = this.pieces.findIndex((p) => p.key === this.seen);
     return at < 0 ? null : this.pieces.slice(at + 1).find((p) => p.kind === 'agent') || null;
+  }
+
+  /** Whether the last thing said ends in a question that a yes answers, and not one of which or how. */
+  asksYes() {
+    const p = this.pieces[this.pieces.length - 1];
+    if (!p || p.kind !== 'agent' || this.sent.length) return false;
+    const last = (p.text.trim().split(/\n/).pop() || '').replace(/[*_`"'”’)\]\s]+$/, '').split(/(?<=[.!?。？！])\s*/).filter(Boolean).pop() || '';
+    if (/[？?]$/.test(last) && /[吗么][？?]$/.test(last)) return !/还是/.test(last);
+    return /^\W*(?:shall|should|do you|would you|can i|may i|want|ready|ok)\b.*\?\W*$/i.test(last) && !/\bor\b/i.test(last);
   }
 
   /** Whether a step goes on, which says itself what is being done. */

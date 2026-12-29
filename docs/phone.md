@@ -28,7 +28,8 @@ in it, and a dot when that is news to you.
 
 ## A conversation
 
-The bar has the way back, the session's name with a sign for what it does (it works, it waits for you), its two pages, **中** and the menu. With
+The bar has the way back, a dot for what the session does (it beats while it works, and is a bell when it waits for you), its name, its two
+pages, **中** and the menu. With
 larger letters their words become signs, and none of them goes; how long it has worked is in the menu.
 
 What you wrote is in a bubble at the right, the agent's answers go across the width, and what it did in between is one line, such
@@ -37,8 +38,8 @@ read further up the box gives way to one line, which says how much is new and le
 
 - **The session's name** leads to the sessions you were in last, at a desk or here. A tap goes on in that one, and what you had
   written in this one is kept.
-- The button in the box sends. While the agent works and the box is empty it stops it. What is seldom wanted, commands, short replies and the
-  mode, is in the menu, and `/` has the commands at once.
+- The button in the box sends, and does nothing else. You can write to the agent while it works. What is seldom wanted is in the menu: stopping
+  its work, commands, short replies and the mode; `/` has the commands at once, and `^C` stops it.
 - A tap on an answer has **Copy**, **Quote**, **Code** when there is some, and Chinese or the original under it.
 - A file that an answer names has a line with **Preview**.
 - What you send is there at once, and says so until the agent has read it. What you have written and not sent is kept, and when the
@@ -49,8 +50,8 @@ read further up the box gives way to one line, which says how much is new and le
 - What the agent asks comes up from the foot, with what it is about and a button for each answer, in all of its words. Before it answers,
   ccs looks whether that question is still there. Codex's answers have no keys: ccs moves its choice to yours with the arrows, sees that
   it got there, and only then confirms. A question that takes several answers or a typed one is answered on the agent's own screen.
-- What Claude suggests to say next is in the empty box, as it is in its own. **Tab**, a double tap, or the **tab** button puts it there, to be
-  sent or changed first.
+- What Claude suggests to say next is in a line above the box: **Tab**, or a tap on it, puts it there, to be sent or changed first. When the
+  agent suggests nothing and its answer ends in a question a yes answers, that is a yes.
 - When another session needs you, a line at the top takes you there.
 
 A button that has come or moved under your finger by itself is not pressed for a moment.
@@ -76,8 +77,11 @@ With the [translate](translate.md) add-on on, the phone view is in Chinese from 
 opened. **中** at the top of a conversation has all of it as it was written, and Chinese again, and is remembered; **中文** or **Original**
 does that for one answer, or one file. At a desk nothing is translated unless you ask. Of a file that is all of Markdown and plain text, and
 the comments of code; code itself, commands and paths stay as they are, and so does what is in Chinese already. It is done in parts, those
-you look at, and each is kept, so that it is there at once the next time. **To English** puts what you wrote in
-Chinese in English, for you to look at and send; while answers are in Chinese the button that sends does that first.
+you look at, and each is kept, so that it is there at once the next time.
+
+What you write in Chinese goes out in English while answers are in Chinese: the English is above the box as soon as you pause, and the button
+sends that. A tap on the English puts it in the box, to be changed; a tap on **EN** has your message go out as you wrote it, and stays so in that
+session until you tap **中** there. What you write in English goes as it is. If the server does not answer, a second tap sends what you wrote.
 
 Your own messages are in Chinese as well: those you wrote in Chinese in your own words, though the agent was sent their English, and any
 other translated. A tap on one has it as it was sent. So is what the agent suggests to say next: Tab takes the Chinese, and sent as it is
@@ -95,7 +99,8 @@ as it was written, with the reason under it, and **中文** asks again.
 | Pull on past the end of a conversation | the next session that has something for you |
 | Pull down a file at its start | close it |
 | Tap a file's text | a page on in the lower half, a page back in the upper |
-| Double tap, or `tab` | takes what the agent suggests to say next; without that, where the last answer begins, and its end; in the list, to what has something for you |
+| `tab` | takes what is suggested, while there is something |
+| Double tap, or `^L` | Chinese, or as it was written; in the list, to what has something for you. Termius sends Tab for a double tap: if that took a suggestion, another puts it back and changes the language |
 | Hold, and drag sideways | back, or to the files |
 | `shift tab` | the next mode |
 | `/` `^C` `esc` | commands; stop the agent; back |

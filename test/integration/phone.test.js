@@ -218,7 +218,7 @@ test('by keys a phone has: what was said is found, a question answered, and ccs 
   await desk.waitText(/ANSWER: 3/, 10000);
   await shows(phone, /Message Claude/);
   phone.resize(59, 52);
-  await shows(phone, /‹ {2}desk .*Chat/);
+  await shows(phone, /‹ {2}[●•·!×] desk .*Chat/);
   phone.write('\x1b');
   await shows(phone, /All 2/);
   phone.write('\x03');
@@ -260,7 +260,7 @@ test('sessions are begun, stopped at a second tap, and started again', { timeout
   await shows(phone, /New session/);
   phone.write('the first thing to do');           // its folder and a name for it are there already
   await tap(phone, /Start/);
-  await shows(phone, /‹ {2}work ⌄ +▐/);
+  await shows(phone, /‹ {2}[●•·!×] work ⌄ +▐/);
   await tap(phone, /⋮/);
   await tap(phone, /Its own screen/);
   await shows(phone, /RECEIVED: the first thing to do/);
@@ -273,19 +273,19 @@ test('sessions are begun, stopped at a second tap, and started again', { timeout
   await shows(phone, /Start it again/);
   assert.equal(await state('work'), 'STOPPED');
   await tap(phone, /Start it again/);
-  await shows(phone, /‹ {2}work ⌄ +▐/);
+  await shows(phone, /‹ {2}[●•·!×] work ⌄ +▐/);
   await shows(phone, /Message Claude/);
   assert.equal(await state('work'), 'RUNNING');
 
   await tap(phone, /work/);                       // its name leads to those you were in last, a draft kept in each
   await shows(phone, /Go on in/);
   await tap(phone, /desk/);
-  await shows(phone, /‹ {2}desk/);
+  await shows(phone, /‹ {2}[●•·!×] desk/);
   phone.write('half written');
   await shows(phone, /half written/);
   await tap(phone, /desk/);
   await tap(phone, /work/);
-  await shows(phone, /‹ {2}work/);
+  await shows(phone, /‹ {2}[●•·!×] work/);
   await tap(phone, /work/);
   await tap(phone, /desk/);
   await shows(phone, /half written/);
@@ -313,8 +313,7 @@ test('answers and files are read in Chinese, and what is written in it goes out 
   await tap(phone, /‹/);
 
   phone.write('更新文档');
-  await tap(phone, /▐ ⇄ ▌▌/);                                   // the button that sends puts it in English first
-  await shows(phone, /EN\(更新文档\)/);
+  await shows(phone, /EN .*EN\(更新文档\)/);                      // what goes out is above the box
   await tap(phone, /↑/);
   await desk.waitText(/RECEIVED: EN\(更新文档\)/, 10000);
 
@@ -338,7 +337,7 @@ test('on a phone ccs opens the phone view by itself, for a session or for all, a
     t.after(() => term.kill());
     return term;
   };
-  const view = /^.{3,6}desk .*Chat/m;                                                                // its signs are icons there
+  const view = /^.{3,8}desk .*Chat/m;                                                                // its signs are icons there
   await shows(run([]), /All 2/);
   await shows(run(['a', 'desk']), view);
   await shows(run(['a', 'desk'], { cols: 118, rows: 16 }), view);                                       // held sideways
@@ -379,7 +378,7 @@ test('a Codex session: whether it works, what was changed, and its question answ
   item({ type: 'FileChange', status: 'completed', changes: { [path.join(ctx.work, 'a.js')]: { type: 'update', unified_diff: '@@ -1 +1 @@\n-old\n+new\n' } } });
   await shows(phone, /Needs you 1/);                          // it is seen in the list already
   await tap(phone, /Would you like/);
-  await shows(phone, /‹ {2}cx ⌄ {2}[!●]/);
+  await shows(phone, /‹ {2}[●•·!×] cx ⌄/);
   await shows(phone, /run the tests/);
   await shows(phone, /Would you like to run the following command\?/);
   assert.match(await text(phone), /\$ npm test/);
@@ -388,7 +387,7 @@ test('a Codex session: whether it works, what was changed, and its question answ
   item({ type: 'AgentMessage', content: [{ text: 'Then I will not.' }] });
   writes({ type: 'task_complete' });
   await shows(phone, /Then I will not\./);
-  await shows(phone, /‹ {2}cx ⌄ +▐/);
+  await shows(phone, /‹ {2}● cx ⌄/);
   const [seen] = fs.readdirSync(ctx.home).filter((f) => f.startsWith('codex-chose'));
   assert.equal(fs.readFileSync(path.join(ctx.home, seen), 'utf8'), 'No, and tell Codex what to do differently');
   await tap(phone, /Files 1/);
@@ -407,7 +406,7 @@ test('a connection that is lost goes on where it was, with what was written', { 
   await phone.exited;
   const again = spawnInTerminal({ file: process.execPath, args: [CCS, 'phone'], env: ctx.env, cwd: ctx.work, cols: 59, rows: 31 });
   t.after(() => again.kill());
-  await shows(again, /‹ {2}desk .*Chat/);
+  await shows(again, /‹ {2}[●•·!×] desk .*Chat/);
   await shows(again, /half a thought/);
   again.write('\x1b');
   await shows(again, /All 2/);
@@ -428,7 +427,7 @@ test('what the agent suggests to say next is in the box, in Chinese when that is
   await shows(phone, /▐ 中\(check the units\) ▌/);                   // what you said, too
   await tap(phone, /中\(check the units\)/);
   await shows(phone, /▐ check the units ▌/);
-  await shows(phone, /中\(run the whole suite\) .*tab/);
+  await shows(phone, /tab .*中\(run the whole suite\)/);
   phone.write('\t');
   await shows(phone, /中\(run the whole suite\) .*↑/);
   assert.doesNotMatch(await text(phone), / tab /);
@@ -438,13 +437,12 @@ test('what the agent suggests to say next is in the box, in Chinese when that is
   // one that is changed is yours, and goes the way of what you write
   await tap(phone, / tab /);
   phone.write('吧');
-  await tap(phone, /▐ ⇄ ▌▌/);
-  await shows(phone, /EN\(中\(run the whole suite\)吧\)/);
+  await shows(phone, /EN .*EN\(中\(run the whole suite\)吧\)/);
   await tap(phone, /↑/);
   await desk.waitText(/RECEIVED: EN\(中\(run the whole suite\)吧\)/, 10000);
   await shows(phone, /▐ 中\(run the whole suite\)吧 ▌/);              // in your own words, not put back
   // as it was written, all of it
   await tap(phone, / 中 /);
-  await shows(phone, /run the whole suite .*tab/);
+  await shows(phone, /tab ▌ +run the whole suite/);
   assert.doesNotMatch(await text(phone), /▐ 中\(/);
 });

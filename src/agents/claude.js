@@ -32,6 +32,9 @@ module.exports = {
   capabilities,
   /** The key that opens what is in Claude's input in an editor (VISUAL, else EDITOR): Ctrl+G. */
   draftKey: '\x07',
+  /** The modes it sets as it starts, for a server that cannot read back so far (nmux's `recover`). It writes its page anew by itself
+   * as it goes. */
+  recover: { modes: '\x1b[?2004h\x1b[?2031h\x1b[?1004h\x1b[>5u', nudge: false },
   /** The key that goes to the next permission mode, Shift+Tab, how the row below Claude's input names the one it is in, after its
    * sign, and what is there instead in the one it begins in. */
   mode: { key: '\x1b[Z', shown: /[⏵⏸]\s*([a-z][a-z ]*?)(?: mode)? on\b/i, plain: /\? for shortcuts/ },
