@@ -52,7 +52,7 @@ const SIGNS = {
   check: ['\uf00c', '✓'], x: ['\uf00d', '×'], folder: ['\uf07b', '▸'], spin: ['⠋', '●'], chev: ['\uf054', '›'], down: ['\uf078', '⌄'], up: ['\uf077', '⌃'],
   lang: ['\u{f05ca}', '⇄'], copy: ['\uf0c5', '⧉'], bolt: ['\uf0e7', '~'], shield: ['\uf132', '!'], ask: ['\uf059', '?'], edit: ['\uf044', '✎'], play: ['\uf04b', '→'],
   power: ['\uf011', '×'], redo: ['\uf01e', '↻'], eye: ['\uf06e', '◉'], desk: ['\uf108', '▭'], reply: ['\uf112', '↩'], bell: ['\uf0a2', '!'], doc: ['\uf0f6', '≡'],
-  code: ['\uf121', '#'], diff: ['\uf440', '±'], table: ['\uf0ce', '⊞'], chip: ['\uf2db', '◆'], zip: ['\uf0c4', '↓'],
+  code: ['\uf121', '#'], diff: ['\uf440', '±'], table: ['\uf0ce', '⊞'], chip: ['\uf2db', '◆'], zip: ['\uf0c4', '↓'], chat: ['\uf075', '❝'],
 };
 
 /** What the pages are drawn with: colours and signs. @typedef {{c: Record<string, string>, i: Record<string, string>, round: [string, string]}} Look */
@@ -175,6 +175,30 @@ class Canvas {
   }
 }
 
+/**
+ * Pills in a row; the rows above and below count as theirs. Where there is no room for all of their words the last of them has only its
+ * sign, then the one before it, and only when that is not enough does a last one go on to the rest.
+ * @param {Canvas} c @param {number} y @param {[string, string, string, string][]} list sign, words, colour, act
+ * @param {{above?: number, below?: number, x?: number, to?: number, from?: number}} [o] `from`: the first shown @returns {number} the first that is not
+ */
+function pills(c, y, list, { above = 0, below = 0, x = 2, to = c.w - 1, from = 0 } = {}) {
+  let shown = list.slice(from);
+  let signs = 0;
+  const says = (/** @type {number} */ k) => { const [sign, words] = shown[k]; return sign && (!words || k >= shown.length - signs) ? ` ${sign} ` : ` ${sign ? `${sign}  ` : ''}${words} `; };
+  const wide = () => shown.reduce((n, _, k) => n + width(says(k)) + 3, 0);
+  while (x + wide() - 1 > to && signs < shown.length) signs++;
+  const more = from > 0 || x + wide() - 1 > to;
+  while (more && shown.length > 1 && x + wide() + 5 > to) shown = shown.slice(0, -1);
+  const drawn = shown.map((p, k) => /** @type {[string, string, string]} */ ([says(k), p[2], p[3]]));
+  if (more) drawn.push([` ${c.look.i.chev} `, 'soft', 'more']);
+  for (const [t, fg, act] of drawn) {
+    const e = c.pill(x, y, t, fg, 'up');
+    c.hit(x, y - above, e - x, 1 + above + below, act);
+    x = e + 1;
+  }
+  return from + shown.length;
+}
+
 /** @param {string} a @param {string} b @param {number} part of a @returns {string} */
 const mix = (a, b, part) => { const y = b.split(';').map(Number); return sgr(a.split(';').map((v, i) => Number(v) * part + y[i] * (1 - part))); };
 
@@ -228,7 +252,7 @@ function changeOf(was, row, y) {
 const actAt = (row, x) => { const h = row && row.hits.filter((k) => x >= k.from && x <= k.to).pop(); return h ? h.act : null; };
 
 /** Small things, which a finger may miss by a little; not what fills a page, whose neighbour is another of its kind. */
-const SMALL = /^(?!piece|open|quick|file:|dir|steps|whole|shut|goto|answer|tile|folder)/;
+const SMALL = /^(?!piece|open|quick|file:|dir|steps|whole|mine|shut|goto|answer|tile|folder)/;
 
 /** What a finger that comes down there means: what is there, or something small right beside it when that is nothing, or only text. @param {Row[]} rows @param {number} x @param {number} y */
 function touched(rows, x, y) {
@@ -241,4 +265,4 @@ function touched(rows, x, y) {
   return act;
 }
 
-module.exports = { touched, Canvas, lookFor, light, cut, cutPath, fold, faded, lit, textOf, changeOf, actAt, width };
+module.exports = { pills, touched, Canvas, lookFor, light, cut, cutPath, fold, faded, lit, textOf, changeOf, actAt, width };

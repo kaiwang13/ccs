@@ -36,8 +36,9 @@ module.exports = {
    * sign, and what is there instead in the one it begins in. */
   mode: { key: '\x1b[Z', shown: /[⏵⏸]\s*([a-z][a-z ]*?)(?: mode)? on\b/i, plain: /\? for shortcuts/ },
   /** The row of its input: its sign, whether a rule is above it, and whether what is typed there has a colour of its own; what
-   * Claude suggests there is grey or dim, and what you type is neither. */
-  input: { sign: '❯', ruled: true, coloured: false },
+   * Claude suggests there is grey or dim, and what you type is neither. `suggests`: it suggests what to say next, and not only `hint`s
+   * at what could be typed. */
+  input: { sign: '❯', ruled: true, coloured: false, suggests: true, hint: /^(?:Try "|Press up to edit)/ },
   /** What is asked of it so often that a phone has a button for it; `screen`: it answers with a menu on its screen. */
   commands: [{ name: 'Continue', say: 'continue' }, { name: 'Change the model', say: '/model', screen: true },
     { name: 'Compact it', say: '/compact' }, { name: 'New conversation', say: '/clear' }],

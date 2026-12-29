@@ -43,6 +43,7 @@ const CCS_WORDS = Object.freeze({
   detached: `── ccs · detached from {name} {time} · ${STILL} · ${AGAIN} ──`,
   detachedOne: `── ccs · detached from {name} {time} · ${STILL} (1 other client) · ${AGAIN} ──`,
   detachedMany: `── ccs · detached from {name} {time} · ${STILL} ({others} other clients) · ${AGAIN} ──`,
+  switched: `── ccs · {name} {time} · ${STILL} · {next} from here ──`,
   kickedBy: `── ccs · detached from {name} {time} by {reason} · ${STILL} · ${AGAIN} ──`,
   kicked: `── ccs · detached from {name} {time} by ccs kick · ${STILL} · ${AGAIN} ──`,
   clientExit: `── ccs · detached from {name} {time} · you ran /exit; the session keeps running · ${AGAIN} ──`,
@@ -62,16 +63,17 @@ const CCS_WORDS = Object.freeze({
 
 /**
  * Agents take every other key, so there is no leader: these act at once. The bar has a button for each, after Alt+M, which has
- * the buttons take the mouse; the one it is over says at the left what it does (`notes`). Two detach, and Alt+K detaches every terminal but the one it is pressed on; its button is
- * there while there are others. Neither agent has a use for Alt+M or Alt+K.
+ * the buttons take the mouse; the one it is over says at the left what it does (`notes`). Alt+S goes on in another session
+ * (src/cli/switch.js), two detach, and Alt+K detaches every terminal but the one it is pressed on; its button is
+ * there while there are others. Neither agent has a use for Alt+M, Alt+S or Alt+K.
  */
 const CCS_KEYS = Object.freeze({ leader: null, bindings: Object.freeze({}),
-  direct: Object.freeze({ 'C-z': 'detach', 'C-\\': 'detach', 'M-m': 'buttons', 'M-k': 'kick-others' }),
-  tips: Object.freeze({ buttons: 'Click buttons', detach: 'Detach', 'kick-others': 'Kick others' }),
-  icons: Object.freeze({ detach: '⇤', 'kick-others': '✕' }),
-  // nf-md-logout and nf-md-account_remove, for a terminal whose font is a Nerd Font (overlay.nerdFont)
-  nerdIcons: Object.freeze({ detach: '\u{f0343}', 'kick-others': '\u{f0015}' }),
-  notes: Object.freeze({ detach: 'Leave it running', 'kick-others': 'Detach the others' }) });
+  direct: Object.freeze({ 'C-z': 'detach', 'C-\\': 'detach', 'M-m': 'buttons', 'M-s': 'sessions', 'M-k': 'kick-others' }),
+  tips: Object.freeze({ buttons: 'Click buttons', sessions: 'Switch', detach: 'Detach', 'kick-others': 'Kick others' }),
+  icons: Object.freeze({ sessions: '⇆', detach: '⇤', 'kick-others': '✕' }),
+  // nf-md-swap_horizontal, nf-md-logout and nf-md-account_remove, for a terminal whose font is a Nerd Font (overlay.nerdFont)
+  nerdIcons: Object.freeze({ sessions: '\u{f04e1}', detach: '\u{f0343}', 'kick-others': '\u{f0015}' }),
+  notes: Object.freeze({ sessions: 'Another session', detach: 'Leave it running', 'kick-others': 'Detach the others' }) });
 
 /**
  * ccs's keys with those of the add-ons that are on (src/addon/host.js's attachActions): their leader and the keys after it,

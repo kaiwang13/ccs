@@ -6,7 +6,7 @@
  * piece keeps its rows until it or the width changes.
  */
 const fs = require('node:fs');
-const { Canvas, cut, cutPath, fold, width } = require('./look.js');
+const { Canvas, cut, cutPath, fold, pills, width } = require('./look.js');
 const { foreign, markdownRows, namedIn, short, size } = require('./files.js');
 
 /** @typedef {import('./look').Row} Row */
@@ -41,18 +41,26 @@ const some = (/** @type {number} */ n, /** @type {string} */ what) => `${n} ${wh
 /** Whether an answer has something to put in Chinese: what it says, not its code, and not when that is Chinese already. @param {string} text */
 const sayable = (text) => foreign(text.replace(/```[^]*?(?:```|$)/g, ' ').replace(/`[^`\n]*`/g, ' '));
 
+/** Whether a message of yours is one to put in Chinese, and not a command. @param {Piece} p */
+const mine = (p) => p.kind === 'you' && !/^[/!]/.test(p.text) && sayable(p.text);
+
+/** Whether a piece is said in Chinese, when that is what is read. @param {Piece} p */
+const translatable = (p) => mine(p) || (p.kind === 'agent' && sayable(p.text));
+
 /** @param {Piece} p @param {number} cols @param {Look} look @param {{cwd: string|null, chosen: boolean, zh: boolean|null, sent: boolean}} o `sent`: the agent has not read it yet @returns {Row[]} */
 function lay(p, cols, look, { cwd, chosen, zh, sent }) {
   const { i } = look;
   const c = new Canvas(cols, 0, look);
   if (p.kind === 'you') {
-    const all = fold(p.text.trim(), Math.min(cols - 8, Math.max(20, Math.floor(cols * 0.72))));
+    const able = zh !== null && mine(p);
+    const said = able && zh !== p.turned && p.other && !p.other.failed ? p.other.text : p.text;
+    const all = fold(said.trim(), Math.min(cols - 8, Math.max(20, Math.floor(cols * 0.72))));
     const long = all.length > YOURS;
     const rows = long && !p.open ? [...all.slice(0, YOURS - 1), `${i.down}  ${all.length - YOURS + 1} more lines`] : all;
     const w = Math.max(...rows.map(width)) + 4;
     c.fill(cols - 2 - w, 0, w, rows.length + 2, 'me');
     rows.forEach((r, y) => c.put(cols - w, y + 1, r, long && !p.open && y === rows.length - 1 ? 'teal' : 'meText'));
-    if (long) c.hit(cols - 2 - w, 0, w, c.h, `whole:${p.n}`);
+    if (long || able) c.hit(cols - 2 - w, 0, w, c.h, `${long ? 'whole' : 'mine'}:${p.n}`);
     if (sent) c.right(cols - 3, c.h, `${i.check} sent, not read yet`, 'dim');
     return c.rows;
   }
@@ -99,15 +107,9 @@ function lay(p, cols, look, { cwd, chosen, zh, sent }) {
   const shown = inZh && p.other && !p.other.failed ? p.other.text : p.text;
   c.rows.push(...markdownRows(shown.trim(), cols, look));
   if (chosen) {
-    c.grow(c.h + 2);
-    const y = c.h - 1;
-    let x = c.pill(2, y, ` ${i.copy}  Copy `, 'soft', 'up', { act: `copy:${p.n}` }) + 1;
-    if (able) x = c.pill(x, y, inZh && !(p.other && p.other.failed) ? ` ${i.lang}  Original ` : ` ${i.lang}  中文 `, 'teal', 'up', { act: `zh:${p.n}` }) + 1;
-    x = c.pill(x, y, ` ${i.reply}  Quote `, 'soft', 'up', { act: `quote:${p.n}` }) + 1;
-    if (codeIn(p.text)) c.pill(x, y, ` ${i.code}  Code `, 'soft', 'up', { act: `code:${p.n}` });
-    // the rows beside them count as theirs
-    c.grow(y + 2);
-    for (const h of [...c.rows[y].hits]) for (const k of [y - 1, y + 1]) c.rows[k].hits.push(h);
+    const y = c.h + 1;
+    pills(c, y, [[i.copy, 'Copy', 'soft', `copy:${p.n}`], ...(able ? [/** @type {[string, string, string, string]} */ ([i.lang, inZh && !(p.other && p.other.failed) ? 'Original' : '中文', 'teal', `zh:${p.n}`])] : []),
+      [i.reply, 'Quote', 'soft', `quote:${p.n}`], ...(codeIn(p.text) ? [/** @type {[string, string, string, string]} */ ([i.code, 'Code', 'soft', `code:${p.n}`])] : [])], { above: 1, below: 1 });
   }
   if (inZh && (!p.other || p.other.failed)) {
     c.grow(c.h + 1);
@@ -253,4 +255,4 @@ class Talk {
   }
 }
 
-module.exports = { Talk, brief, codeIn, sayable };
+module.exports = { Talk, brief, codeIn, sayable, translatable };

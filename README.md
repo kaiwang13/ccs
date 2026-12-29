@@ -246,8 +246,9 @@ From a second terminal — another SSH session, another editor, another machine:
 ccs a myproject               # same session, in sync, in your own scrollback
 ```
 
-**Ctrl+Z** or **Ctrl+\\** detaches the terminal you are in; the session keeps running. **Alt+K** detaches every
-other terminal and keeps yours. **Alt+M** lets you click these on the bar at the bottom instead. Bare `ccs` opens a picker of your sessions.
+**Alt+S** goes on in another session, without leaving first. **Ctrl+Z** or **Ctrl+\\** detaches the terminal you are in; the session keeps
+running. **Alt+K** detaches every other terminal and keeps yours. **Alt+M** lets you click these on the bar at the bottom instead. Bare
+`ccs` opens a picker of your sessions.
 
 ## Commands
 
@@ -278,6 +279,11 @@ editor-area terminal over a narrow side panel, or attach the small one with `ccs
 account can read `claude -n NAME` from `/proc/<pid>/cmdline`. The default name is therefore an opaque
 `ccs-<id6>`; passing a readable name prints a one-line reminder. Names are `a-z 0-9 . _ -`, up to 40
 characters.
+
+**Going from one session to another.** **Alt+S**, or **Switch** on the bar, lists your other running sessions over the one you are in, with
+what each does and what was last said in it: the one this terminal came from first, then the last used. Enter goes there, so Alt+S and Enter
+go back and forth between two; 1 to 9 or a click go at once, typing finds one by its name, Alt+S again goes down the list, and Esc stays. The
+session you leave keeps running. It needs the nmux binary, not the older Node nmux.
 
 **Seeing and detaching other terminals.** To detach everyone but yourself, press **Alt+K**: at once, without
 asking, and the agent never sees the key. The bar has a button for it while another terminal is attached. `ccs clients NAME`
@@ -453,7 +459,7 @@ $ ccs view api --at '2026-11-01 16:40'
 ```
 
 The bar on your terminal's last row says ccs, the session's name and the time in the sessions' time zone, and has a button for
-each key: detach, kick others while another terminal is attached, and those of the add-ons that are on. Press **Alt+M** and they
+each key: switch, detach, kick others while another terminal is attached, and those of the add-ons that are on. Press **Alt+M** and they
 can be clicked: the one under the mouse lights up, the left of the bar says its key and, where there is room, what it does, and a
 click does what the key does (after Kick others, or Alt+K, it says how many terminals were detached). The session goes on above, and what you type still reaches the agent. A click on a button or above
 the bar, Esc or Alt+M ends it. The buttons cannot always be clickable, because a terminal that reports the mouse to a program no

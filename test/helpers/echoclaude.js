@@ -59,7 +59,9 @@ const out = (s) => process.stdout.write(s);
 out(`echoclaude ${name} ${sessionId}\r\n`);
 for (let i = 1; i <= historyLines; i++) out(`history line ${i}\r\n`);
 const RULE = '─'.repeat(20);
-const box = () => [`${RULE} prompt`, `❯ ${line}`, RULE, '  model', '  mode'];
+/** What it suggests to say next, dim, its cursor on the first character, and folded as a terminal is wide. */
+const ghost = () => { const [a, ...more] = opts.suggest; return `\x1b[7m${a}\x1b[0;2m${more.join('')}\x1b[0m`; };
+const box = () => [`${RULE} prompt`, `❯ ${line || (opts.suggest ? ghost() : '')}`, RULE, '  model', '  mode'];
 const drawBox = () => out(`${box().join('\r\n')}\r\n`);
 /** The box again, below what is said now. @param {string} [said] */
 const redraw = (said = '') => { out(`\x1b[2K${'\x1b[1A\x1b[2K'.repeat(box().length)}${said}`); drawBox(); };

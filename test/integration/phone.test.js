@@ -102,13 +102,16 @@ test('by taps: a session is opened, read, written to and answered, and the termi
   await tap(phone, /↑/);
   await desk.waitText(/RECEIVED: from the phone/, 10000);
   await shows(phone, /Message Claude/);
-  await tap(phone, /▐ › ▌/);                                   // to more buttons, and round to the first
+  assert.doesNotMatch(await text(phone), /Commands|Commit it/);  // what is seldom wanted is a tap further on
+  await tap(phone, /⋮/);
+  await tap(phone, /Commands/);
   await tap(phone, /Commit it/);                               // a short reply, which can be undone
   await tap(phone, /Undo/);
   await shows(phone, /Not sent/);
-  await tap(phone, /▐ › ▌/);
+  await tap(phone, /⋮/);
+  await tap(phone, /Commands/);
   await tap(phone, /Continue/);
-  await desk.waitText(/RECEIVED: Continue/, 10000);
+  await desk.waitText(/RECEIVED: continue/, 10000);
   assert.doesNotMatch((await desk.lines()).join('\n'), /Commit it/);
 
   phone.write('/ask');
@@ -143,6 +146,7 @@ test('text left unsent at the desk is never sent without a word: a message goes 
   await shows(phone, /Unsent text is in its box: “half a thought”\. Tap send again to send both/, false, words);
   assert.match(await text(phone), /▐ from the phone/);      // it is still in the box
   assert.doesNotMatch(await text(desk), /RECEIVED/);
+  await tap(phone, /⋮/);
   await tap(phone, /Commands/);
   await tap(phone, /Compact it/);
   await shows(phone, /Send or clear it first, on its screen/, false, words);
@@ -224,7 +228,7 @@ test('by keys a phone has: what was said is found, a question answered, and ccs 
 test('on the agent\'s own screen keys go to it as they are; from there a terminal attaches, and gives the phone back', { timeout: 90000 }, async (t) => {
   const { desk, phone } = await setup(t);
   await tap(phone, /desk/);
-  await tap(phone, /Commands/);
+  await tap(phone, /⋮/);
   await tap(phone, /Change the mode\b/);
   await desk.waitText(/KEY: 1b/, 10000);
   await shows(phone, /Its mode is plan now/);
@@ -256,7 +260,7 @@ test('sessions are begun, stopped at a second tap, and started again', { timeout
   await shows(phone, /New session/);
   phone.write('the first thing to do');           // its folder and a name for it are there already
   await tap(phone, /Start/);
-  await shows(phone, /‹ {2}work\b.*idle/);
+  await shows(phone, /‹ {2}work ⌄ +▐/);
   await tap(phone, /⋮/);
   await tap(phone, /Its own screen/);
   await shows(phone, /RECEIVED: the first thing to do/);
@@ -269,7 +273,7 @@ test('sessions are begun, stopped at a second tap, and started again', { timeout
   await shows(phone, /Start it again/);
   assert.equal(await state('work'), 'STOPPED');
   await tap(phone, /Start it again/);
-  await shows(phone, /‹ {2}work\b.*idle/);
+  await shows(phone, /‹ {2}work ⌄ +▐/);
   await shows(phone, /Message Claude/);
   assert.equal(await state('work'), 'RUNNING');
 
@@ -375,7 +379,7 @@ test('a Codex session: whether it works, what was changed, and its question answ
   item({ type: 'FileChange', status: 'completed', changes: { [path.join(ctx.work, 'a.js')]: { type: 'update', unified_diff: '@@ -1 +1 @@\n-old\n+new\n' } } });
   await shows(phone, /Needs you 1/);                          // it is seen in the list already
   await tap(phone, /Would you like/);
-  await shows(phone, /‹ {2}cx .*needs you|‹ {2}cx .*working/);
+  await shows(phone, /‹ {2}cx ⌄ {2}[!●]/);
   await shows(phone, /run the tests/);
   await shows(phone, /Would you like to run the following command\?/);
   assert.match(await text(phone), /\$ npm test/);
@@ -384,7 +388,7 @@ test('a Codex session: whether it works, what was changed, and its question answ
   item({ type: 'AgentMessage', content: [{ text: 'Then I will not.' }] });
   writes({ type: 'task_complete' });
   await shows(phone, /Then I will not\./);
-  await shows(phone, /‹ {2}cx .*idle|‹ {2}cx .*· /);
+  await shows(phone, /‹ {2}cx ⌄ +▐/);
   const [seen] = fs.readdirSync(ctx.home).filter((f) => f.startsWith('codex-chose'));
   assert.equal(fs.readFileSync(path.join(ctx.home, seen), 'utf8'), 'No, and tell Codex what to do differently');
   await tap(phone, /Files 1/);
@@ -412,4 +416,35 @@ test('a connection that is lost goes on where it was, with what was written', { 
   const third = spawnInTerminal({ file: process.execPath, args: [CCS, 'phone'], env: ctx.env, cwd: ctx.work, cols: 59, rows: 31 });
   t.after(() => third.kill());
   await shows(third, /All 2/);                               // it was left, not lost
+});
+
+test('what the agent suggests to say next is in the box, in Chinese when that is read, and Tab takes it; your own messages are in Chinese too', { timeout: 120000 }, async (t) => {
+  const api = await startFakeOpenAI({ reply: (/** @type {string} */ said, /** @type {string} */ system) => (/into Simplified Chinese/.test(system) ? `中(${said})` : `EN(${said})`) });
+  t.after(() => api.close());
+  const { desk, phone, says } = await setup(t, { claude: { frame: true, suggest: 'run the whole suite' },
+    config: { addons: { translate: { enabled: true, provider: { baseUrl: api.baseUrl, model: 'm' } } } } });
+  says('desk', 'user', 'check the units');
+  await tap(phone, /desk/);
+  await shows(phone, /▐ 中\(check the units\) ▌/);                   // what you said, too
+  await tap(phone, /中\(check the units\)/);
+  await shows(phone, /▐ check the units ▌/);
+  await shows(phone, /中\(run the whole suite\) .*tab/);
+  phone.write('\t');
+  await shows(phone, /中\(run the whole suite\) .*↑/);
+  assert.doesNotMatch(await text(phone), / tab /);
+  phone.write('\r');
+  await desk.waitText(/RECEIVED: run the whole suite/, 10000);        // as the agent had it, at once
+  await shows(phone, /▐ 中\(run the whole suite\) ▌/);
+  // one that is changed is yours, and goes the way of what you write
+  await tap(phone, / tab /);
+  phone.write('吧');
+  await tap(phone, /▐ ⇄ ▌▌/);
+  await shows(phone, /EN\(中\(run the whole suite\)吧\)/);
+  await tap(phone, /↑/);
+  await desk.waitText(/RECEIVED: EN\(中\(run the whole suite\)吧\)/, 10000);
+  await shows(phone, /▐ 中\(run the whole suite\)吧 ▌/);              // in your own words, not put back
+  // as it was written, all of it
+  await tap(phone, / 中 /);
+  await shows(phone, /run the whole suite .*tab/);
+  assert.doesNotMatch(await text(phone), /▐ 中\(/);
 });

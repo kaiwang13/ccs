@@ -82,7 +82,7 @@ module.exports = {
   /** The key that opens what is in Codex's input in an editor (VISUAL, else EDITOR): Ctrl+G, open_external_editor. */
   draftKey: '\x07',
   mode: null,
-  input: { sign: '›', ruled: false, coloured: true },   // what it suggests there is dim
+  input: { sign: '›', ruled: false, coloured: true, suggests: false },   // what it says there while it is empty is dim
   commands: [{ name: 'Continue', say: 'continue' }, { name: 'Change the model', say: '/model', screen: true },
     { name: 'Compact it', say: '/compact' }, { name: 'New conversation', say: '/new' }],
   resolveBin: (paths, config) => resolveCodexBin(paths, config),

@@ -432,8 +432,8 @@ const wait = (/** @type {number} */ ms) => new Promise((r) => { setTimeout(r, ms
 
 test('a button that has just come under a finger is not tapped, nor one that a digit was not meant for', async () => {
   const a = opened();
-  a.app.mouse(a.at(/Commands/));
-  assert.deepEqual(a.did.splice(0), ['commands']);        // one that has been there is
+  a.app.mouse(a.at(/⋮/));
+  assert.deepEqual(a.did.splice(0), ['menu']);            // one that has been there is
   await a.app.act('shut');
   a.did.length = 0;
   a.app.handAt = 0;
@@ -697,4 +697,67 @@ test('what is being read stays where it is while an answer gets shorter in Chine
   o.sheet = null;
   assert.equal(top(), 'two 0');
   a.stop();
+});
+
+test('with letters of any size every button is there: words give way to signs, and nothing goes', () => {
+  const does = (/** @type {{rows: Row[]}} */ page) => new Set(page.rows.flatMap((r) => r.cells.map((_, x) => actAt(r, x)).filter(Boolean)));
+  const has = (/** @type {{rows: Row[]}} */ page, /** @type {string[]} */ acts, /** @type {string} */ where) => { const d = does(page); for (const a of acts) assert.ok(d.has(a), `${a} is gone ${where}:\n${page.rows.map(plain).join('\n')}`); };
+  const talk = new Talk('/x');
+  talk.take([{ kind: 'text', key: 'a', text: 'Run it:\n\n```sh\nnpm test\n```\n' }]);
+  talk.chosen = talk.pieces[0].n;
+  const items = ['needs', 'working', 'working', 'idle'].map((s, k) => item(`session-${k}`, s, 0, { fresh: s === 'idle' }));
+  for (let cols = 34; cols <= 80; cols++) {
+    for (const [rows, name] of /** @type {[number, string][]} */ ([[31, 'ccs'], [18, 'cnv-gene'], [15, 'a-session-with-quite-a-long-name']])) {
+      const where = `at ${cols}×${rows} in ${name}`;
+      for (const state of ['working', 'idle', 'needs']) {
+        const s = session(name, state);
+        const v = { cols, rows, s, zh: true, files: 12, talk: talk.rows(cols, LOOK, { zh: true }), pills: [], stop: state === 'working' };
+        const p = chat(v);
+        has(p, ['back', 'switch', 'tab:files', 'chinese', 'menu', ...(state === 'working' ? ['stop'] : []), ...['copy', 'zh', 'quote', 'code'].map((a) => `${a}:${talk.chosen}`)], where);
+        const bar = plain(p.rows[0]);
+        assert.ok(bar.includes(name.slice(0, 5)), `${where}: ${bar}`);
+        assert.doesNotMatch(bar, /working|idle|needs you|2m/);
+        if (state === 'working') assert.ok(bar.includes(LOOK.i.spin), bar);
+        has(P.filesPage({ ...v, look: LOOK, note: '', opened: [], changed: [], read: [], cwd: '/x', dir: null, find: new Draft(), hits: null, sel: null, scroll: 0 }), ['back', 'switch', 'tab:chat', 'chinese', 'menu'], where);
+      }
+      has(list({ cols, rows, items }), ['search', 'new', 'only:all', 'only:needs', 'only:working', 'only:new'], where);
+      const pills = [['x', 'Original', 'teal', 'filezh'], ['x', 'Contents', 'sky', 'contents'], ['x', 'Whole file', 'teal', 'view:text'], ['x', 'Changes', 'amber', 'view:changes'], ['x', 'Ask', 'indigo', 'ask']];
+      has(P.filePage(/** @type {any} */ ({ cols, rows, look: LOOK, path: '/x/a.js', body: null, error: 'gone', part: '38%', others: 2, scroll: 0, bare: false, note: '', busy: false, pills, pull: null })),
+        ['back', 'nextfile', 'filemenu', ...pills.map((x) => x[3])], where);
+      const tiles = Array.from({ length: 10 }, (_, k) => ['x', `Tile ${k}`, 'beside', 'teal', `t:${k}`]);
+      has(P.tilesPage(chat(v2(cols, rows)), /** @type {any} */ ({ cols, look: LOOK, title: 'All of it', list: tiles, find: new Draft() })), tiles.map((x) => x[4]), where);
+    }
+  }
+  function v2(/** @type {number} */ cols, /** @type {number} */ rows) { return { cols, rows, pills: [] }; }
+});
+
+test('the box stands on the page by itself: two rows, its button what there is to do', () => {
+  const p = (/** @type {object} */ more) => chat({ pills: [], talk: [], ...more });
+  assert.match(plain(p({}).rows[30]), /^ ▐ Message Claude .* ↑ +▌ $/);
+  assert.equal(plain(p({}).rows[29]).trim(), '');
+  assert.equal(p({}).last, 29);                                                // where a few words are said, over nothing
+  assert.equal(tap(p({ stop: true }), /■/), 'stop');
+  assert.equal(tap(p({ stop: true, draft: new Draft('and one more') }), /↑/), 'send');       // to an agent at work, too
+  assert.equal(tap(p({ suggest: 'run the tests' }), / tab /), 'suggest');
+  assert.match(plain(p({ suggest: 'run the tests' }).rows[30]), /run the tests/);
+  const long = p({ suggest: 'one two three four five six seven eight nine ten eleven twelve thirteen' });
+  assert.match(long.rows.slice(-2).map(plain).join(' '), /one two .*thirteen/s);
+  assert.equal(tap(p({ english: true, draft: new Draft('你好') }), /⇄/), 'english');
+});
+
+test('how long it has worked is since its turn began, whatever began that', () => {
+  const min = 60000;
+  const now = Date.now();
+  const at = (/** @type {any[]} */ ...events) => {
+    const a = opened({ s: session('s', 'working'), read: true });
+    const o = /** @type {any} */ (a.app.open);
+    o.conv = { read: () => ({ anew: false, events: events.map(([kind, ago], k) => ({ kind, key: `k${k}`, text: 'x', at: now - ago * min })), files: [] }) };
+    a.app.readTalk();
+    a.stop();
+    return a.app.since(o);
+  };
+  assert.equal(at(['prompt', 20], ['text', 5]), '20m');
+  assert.equal(at(['prompt', 14400], ['text', 14390], ['turn_end', 14390], ['command_output', 12], ['text', 3]), '12m');      // woken by its own work
+  assert.equal(at(['prompt', 14400], ['text', 14390], ['text', 7], ['text', 2]), '7m');                                    // or by nobody knows what
+  assert.equal(at(['prompt', 0]), '');
 });

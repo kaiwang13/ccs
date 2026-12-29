@@ -16,7 +16,7 @@ const { createRegistry } = require('../common/registry.js');
 const { parseClaudeRecord, claudeQueued, claudeFiles, findClaudeTranscript } = require('../agents/transcript/claude.js');
 const { parseCodexRecord, codexTurn, codexFiles, codexRollouts } = require('../agents/transcript/codex.js');
 const { TranscriptTail } = require('../agents/transcript/tail.js');
-const { parseClaudePrompt, parseCodexPrompt, TYPED_OPTION_RE } = require('../agents/prompts.js');
+const { parseClaudePrompt, parseCodexPrompt, inputBox, TYPED_OPTION_RE } = require('../agents/prompts.js');
 const { getAgent } = require('../agents/index.js');
 const { suppressExperimentalSqliteWarning } = require('../common/warnings.js');
 const { zoneOf } = require('../cli/history.js');
@@ -661,27 +661,27 @@ async function screen(session, rows, { label = 'addon' } = {}) {
   return r.output.toString('utf8').replace(MOVE, blanks);
 }
 
+/** The agent's input as its screen has it. @param {{sock: string, agent: string}} session @param {string} label */
+const boxOf = async (session, label) => inputBox(await screen(session, 60, { label }), getAgent(session.agent).input);
+
 /**
  * The text left unsent in the agent's input, its first row, null when there is none: what is sent to the agent goes after it, and
  * with it. What the agent suggests there is not that. @param {{sock: string, agent: string}} session @param {{label?: string}} [o]
  * @returns {Promise<string|null>}
  */
 async function draftOf(session, { label = 'addon' } = {}) {
-  const { sign, ruled, coloured } = getAgent(session.agent).input;
-  const rows = (await screen(session, 60, { label })).split('\n');
-  const bare = (/** @type {string} */ s) => s.replace(/\x1b\[[\d;:]*m/g, '');
-  for (let i = rows.length - 1; i >= 0; i--) {
-    if (!bare(rows[i]).trimStart().startsWith(sign) || (ruled && !/─{8}/.test(bare(rows[i - 1] || '')))) continue;
-    let [quiet, out] = [false, ''];
-    for (const m of rows[i].slice(rows[i].indexOf(sign) + sign.length).matchAll(/\x1b\[([\d;:]*)m|([^\x1b])/gu)) {
-      if (m[2] !== undefined) { if (!quiet) out += m[2]; continue; }
-      // 2 is dim; 38 begins a colour, whose numbers are not to be taken for that
-      const plain = m[1].replace(/[34]8[;:](?:2(?:[;:]\d*){3}|5[;:]\d*)/g, (c) => (c[0] === '3' ? '38' : '48')).split(/[;:]/);
-      quiet = plain.includes('2') || (!coloured && plain.some((n) => n === '38' || /^(?:3[0-7]|9[0-7])$/.test(n)));
-    }
-    return out.trim() || null;
-  }
-  return null;
+  const box = await boxOf(session, label);
+  return (box && box.typed) || null;
+}
+
+/**
+ * What the agent suggests to say next, in its empty input, null when it suggests nothing.
+ * @param {{sock: string, agent: string}} session @param {{label?: string}} [o] @returns {Promise<string|null>}
+ */
+async function suggestionOf(session, { label = 'addon' } = {}) {
+  const { suggests, hint } = getAgent(session.agent).input;
+  const box = suggests ? await boxOf(session, label) : null;
+  return box && box.quiet && !box.typed && !(hint && hint.test(box.quiet)) ? box.quiet : null;
 }
 
 /** Presses keys: what a terminal would send for them. @param {{sock: string}} session @param {string} keys @param {{label?: string}} [o] */
@@ -705,4 +705,4 @@ function useProxy(setting) {
 }
 
 module.exports = { addonConfig, stateDir, currentSession, insert, editDraft, turns, useProxy, sessions, look, start, say, interrupt,
-  nextMode, modeOf, hasMode, saysItWaits, question, answer, Conversation, lastSaid, lastSaying, commandsOf, addonOn, ccs, clock, translator, screen, draftOf, press, attachArgv, noSqliteWarning: suppressExperimentalSqliteWarning, ui };
+  nextMode, modeOf, hasMode, saysItWaits, question, answer, Conversation, lastSaid, lastSaying, commandsOf, addonOn, ccs, clock, translator, screen, draftOf, suggestionOf, press, attachArgv, noSqliteWarning: suppressExperimentalSqliteWarning, ui };

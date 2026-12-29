@@ -61,10 +61,10 @@ test('the bar is of buttons, which light up and are clicked where they are once 
   assert.equal(created.code, 0, created.stderr);
   const id = JSON.parse((await runCcs(ctx, ['ls', '--json'])).stdout)[0].id;
   const term = attachIn(t, ctx, 'cx');
-  await barSays(term, /^ ccs {2}cx · \w{3} \d+ \w{3} \d\d:\d\d {2,}Click buttons {2}Alt\+M {3}⇤ Detach \^Z *$/);
+  await barSays(term, /^ ccs {2}cx · \w{3} \d+ \w{3} \d\d:\d\d {2,}Click buttons {2}Alt\+M {3}⇆ Switch Alt\+S▕ ⇤ Detach \^Z *$/);
   const other = await connectVirtualClient({ sockPath: ctx.paths.ctlSock(id), cols: COLS, rows: ROWS, label: 'ssh pts/91' });
   t.after(() => other.close());
-  await barSays(term, / {2}Click buttons {2}Alt\+M {3}⇤ Detach \^Z▕ ✕ Kick others Alt\+K *$/);
+  await barSays(term, / {2}Click buttons {2}Alt\+M {3}⇆ Switch Alt\+S▕ ⇤ Detach \^Z▕ ✕ Kick others Alt\+K *$/);
   const above = (await term.screen()).slice(0, -1);
   assert.match(above.join('\n'), /Fake Codex/);
   assert.equal(mouseOf(term), 'none');
@@ -83,7 +83,7 @@ test('the bar is of buttons, which light up and are clicked where they are once 
   await click(term, 'Kick others');
   assert.equal((await other.waitForBye(5000)).reason, 'KICKED');
   await barSays(term, /^ ccs {2}✓ Detached 1 terminal {2}/);
-  await barSays(term, /^ ccs {2}cx · \w{3} \d+ \w{3} \d\d:\d\d {2,}Click buttons {2}Alt\+M {3}⇤ Detach \^Z *$/);
+  await barSays(term, /^ ccs {2}cx · \w{3} \d+ \w{3} \d\d:\d\d {2,}Click buttons {2}Alt\+M {3}⇆ Switch Alt\+S▕ ⇤ Detach \^Z *$/);
   assert.equal(mouseOf(term), 'none', 'the terminal\'s own again');
 
   await interactive(term);
@@ -109,7 +109,7 @@ test('on a Claude session too, where typing still reaches Claude, Esc or a click
   const stops = { Esc: async () => term.write('\x1b'), 'a click on its button': () => click(term, 'Esc ✕') };
   for (const [what, stop] of Object.entries(stops)) {
     await interactive(term);
-    assert.match(await bar(term), /\ue0b6\u{f0343} Detach \^Z\ue0b4 \ue0b6\u{f05ca} English Alt\+G▕ \u{f03eb} Pad Alt\+E▕ \u{f14f7} Read Alt\+R▕ \u{f0369} Full reply Alt\+A\ue0b4/u);
+    assert.match(await bar(term), /\ue0b6\u{f04e1} Switch Alt\+S▕ \u{f0343} Detach \^Z\ue0b4 \ue0b6\u{f05ca} English Alt\+G▕ \u{f03eb} Pad Alt\+E▕ \u{f14f7} Read Alt\+R▕ \u{f0369} Full reply Alt\+A\ue0b4/u);
     await stop();
     await waitFor(() => mouseOf(term) === 'none', 5000, `${what} to give the mouse back to the terminal`);
     await waitFor(async () => (await term.screen()).join('\n') === before.join('\n'), 5000, 'the screen to be as it was');

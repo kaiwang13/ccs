@@ -5,7 +5,7 @@
  *             remoteControl: 'per-session'|'daemon'|false, trustGate: boolean, emptyLastRow: boolean}} Capabilities */
 /** @typedef {{id: string, label: string, capabilities: Capabilities, draftKey: string,
  *             mode: {key: string, shown: RegExp, plain: RegExp}|null, commands: {name: string, say: string, screen?: boolean}[],
- *             input: {sign: string, ruled: boolean, coloured: boolean},
+ *             input: {sign: string, ruled: boolean, coloured: boolean, suggests: boolean, hint?: RegExp},
  *             resolveBin: Function, buildLaunch: Function, writeSettingsFile: Function,
  *             observe: Function, preflight: Function, doctorChecks: Function,
  *             discoverSessionId: Function, extraArgsAllow: Function, findResumeSession: Function,

@@ -28,22 +28,29 @@ in it, and a dot when that is news to you.
 
 ## A conversation
 
+The bar has the way back, the session's name with a sign for what it does (it works, it waits for you), its two pages, **中** and the menu. With
+larger letters their words become signs, and none of them goes; how long it has worked is in the menu.
+
 What you wrote is in a bubble at the right, the agent's answers go across the width, and what it did in between is one line, such
 as `13 steps · 3 files changed`, which a tap opens. One with something new opens where that begins, under a line that says so. While you
 read further up the box gives way to one line, which says how much is new and leads back down.
 
 - **The session's name** leads to the sessions you were in last, at a desk or here. A tap goes on in that one, and what you had
   written in this one is kept.
+- The button in the box sends. While the agent works and the box is empty it stops it. What is seldom wanted, commands, short replies and the
+  mode, is in the menu, and `/` has the commands at once.
 - A tap on an answer has **Copy**, **Quote**, **Code** when there is some, and Chinese or the original under it.
 - A file that an answer names has a line with **Preview**.
 - What you send is there at once, and says so until the agent has read it. What you have written and not sent is kept, and when the
   connection is lost the next one goes on in the same session, with it.
 - Text left unsent in the agent's own box, at your desk say, would go with what is sent from here. ccs says so first: a second tap
   sends both, and a button's command is not sent at all.
-- **Commands**, or a `/`, has what is asked of the agent often; typing finds one by its name, and any other is sent as it is typed.
+- **Commands** in the menu, or a `/`, has what is asked of the agent often; typing finds one by its name, and any other is sent as it is typed.
 - What the agent asks comes up from the foot, with what it is about and a button for each answer, in all of its words. Before it answers,
   ccs looks whether that question is still there. Codex's answers have no keys: ccs moves its choice to yours with the arrows, sees that
   it got there, and only then confirms. A question that takes several answers or a typed one is answered on the agent's own screen.
+- What Claude suggests to say next is in the empty box, as it is in its own. **Tab**, a double tap, or the **tab** button puts it there, to be
+  sent or changed first.
 - When another session needs you, a line at the top takes you there.
 
 A button that has come or moved under your finger by itself is not pressed for a moment.
@@ -72,6 +79,10 @@ the comments of code; code itself, commands and paths stay as they are, and so d
 you look at, and each is kept, so that it is there at once the next time. **To English** puts what you wrote in
 Chinese in English, for you to look at and send; while answers are in Chinese the button that sends does that first.
 
+Your own messages are in Chinese as well: those you wrote in Chinese in your own words, though the agent was sent their English, and any
+other translated. A tap on one has it as it was sent. So is what the agent suggests to say next: Tab takes the Chinese, and sent as it is
+the agent gets what it had suggested; changed, it goes the way of what you write.
+
 What is translated goes to the server your configuration names, and nothing else does. When that server does not answer, the answer stays
 as it was written, with the reason under it, and **中文** asks again.
 
@@ -84,7 +95,7 @@ as it was written, with the reason under it, and **中文** asks again.
 | Pull on past the end of a conversation | the next session that has something for you |
 | Pull down a file at its start | close it |
 | Tap a file's text | a page on in the lower half, a page back in the upper |
-| Double tap | where the last answer begins, and its end; in the list, to what has something for you |
+| Double tap, or `tab` | takes what the agent suggests to say next; without that, where the last answer begins, and its end; in the list, to what has something for you |
 | Hold, and drag sideways | back, or to the files |
 | `shift tab` | the next mode |
 | `/` `^C` `esc` | commands; stop the agent; back |
@@ -111,6 +122,7 @@ In `~/.config/ccs/config.json`:
 |---|---|---|
 | `enabled` | true | false turns the phone view off |
 | `auto` | true | false: ccs on a phone is as it is at a desk, and only `ccs phone` opens the view |
-| `replies` | as above | the short replies a conversation has buttons for |
+| `replies` | as above | the short replies among a conversation's commands |
+| `buttons` | false | true: commands, the mode and the replies have a row of buttons above the box |
 | `chinese` | true | whether answers and files are read in Chinese until **中** is tapped; it needs the translate add-on |
 | `icons` | by terminal | whether your font has a Nerd Font's icons |

@@ -6,12 +6,13 @@
  * process, given the same words as functions.
  */
 const fs = require('node:fs');
+const path = require('node:path');
 const { spawn } = require('node:child_process');
 const host = require('nmux/sdk');
 const { hhmm } = host;
 const { loadConfig } = require('../common/config.js');
 const { nmuxBin } = require('../common/nmuxbin.js');
-const { releaseId } = require('../common/release.js');
+const { releaseId, ROOT } = require('../common/release.js');
 const { attachActions } = require('../addon/host.js');
 const { getAgent } = require('../agents/index.js');
 const { recordName } = require('../common/registry.js');
@@ -48,6 +49,9 @@ function floorMessage({ code, cols, rows, need, name, shrink, hardMinCols }) {
   return fill(template, { cols, rows, need: n ?? '', name, hardMinCols }).split('\n').map((l) => `${l}\r\n`).join('');
 }
 
+/** The keys of the nmux package's client, which cannot go on to another session. */
+const NODE_KEYS = { ...CCS_KEYS, direct: Object.fromEntries(Object.entries(CCS_KEYS.direct).filter(([, action]) => action !== 'sessions')) };
+
 /** @type {import('nmux/sdk').ClientText} */
 const CCS_TEXT = {
   brand: CCS_WORDS.brand,
@@ -66,7 +70,8 @@ const attachPrecheck = (io) => host.attachPrecheck(io, CCS_TEXT);
 /**
  * What `nmux __attach` is given: the session, the flags, the sections of ccs's configuration the client reads, ccs's keys, and its
  * words. It goes on a command line, which other accounts may be able to read, so nothing more of the configuration does. The
- * add-ons that are on add their actions, as the commands nmux runs with the terminal lent, and their keys. nmux's bar goes over
+ * add-ons that are on add their actions, as the commands nmux runs with the terminal lent, and their keys; ccs's own is the list of
+ * the other sessions (src/cli/switch.js). nmux's bar goes over
  * the session's own last row for an agent that leaves it empty, and below the session for any other.
  * @param {{sockPath: string, name: string, config: any, flags: {shrink?: boolean, allowSetup?: boolean, full?: boolean},
  *          agent?: string, addonsDir?: string, nerdFontIn?: string[]}} a
@@ -77,7 +82,7 @@ function attachSpec({ sockPath, name, config, flags, agent, addonsDir, nerdFontI
     ...(nerdFontIn.length ? { nerdFontIn } : {}) };
   const addons = attachActions(config, addonsDir);
   return { sock: sockPath, name, release: releaseId(), flags: { shrink: !!flags.shrink, allowSetup: !!flags.allowSetup, full: !!flags.full },
-    config: { size, clients, input, overlay, keys: keysWith(addons.keys), ...(Object.keys(addons.actions).length ? { actions: addons.actions } : {}) },
+    config: { size, clients, input, overlay, keys: keysWith(addons.keys), actions: { sessions: [process.execPath, path.join(ROOT, 'bin', 'ccs.js'), '__switch'], ...addons.actions } },
     words: CCS_WORDS };
 }
 
@@ -128,7 +133,7 @@ function attach({ paths, id, name, agent, flags = {}, io = {} }) {
   const config = loadConfig(paths.configFile);
   const bin = nmuxBin(io.env || process.env);
   if (bin) return attachWith(bin, attachSpec({ sockPath: paths.ctlSock(id), name, config, flags, agent, nerdFontIn: iconsSeenIn(paths) }), io);
-  return host.attach({ sockPath: paths.ctlSock(id), name, config, flags, text: CCS_TEXT, keys: CCS_KEYS, io });
+  return host.attach({ sockPath: paths.ctlSock(id), name, config, flags, text: CCS_TEXT, keys: NODE_KEYS, io });
 }
 
 module.exports = { iconsSeenIn, attach, attachPlan, attachPrecheck, attachSpec, detachLine, floorMessage, CCS_TEXT, CCS_KEYS };

@@ -29,7 +29,7 @@ const USAGE = `usage:
   ccs proxy [default|session|feishu|no-proxy|check …]   see and change the proxies (ccs proxy help)
   ccs feishu setup|start|stop|status|disable   optional Feishu add-on (docs/feishu.md)
   ccs translate [--to en|zh] [TEXT…]    the translate add-on, when it is on (docs/translate.md)
-keys while attached: Ctrl+Z or Ctrl+\\ detaches (the session keeps running)
+keys while attached: Alt+S goes on in another session, Ctrl+Z or Ctrl+\\ detaches (the session keeps running)
 `;
 
 const LATER = new Set(['start', 'logs', 'rename', 'install', 'reconcile', 'shim', 'peek']);
@@ -85,6 +85,7 @@ async function main(argv, io = {}) {
         if (plan) out.write(`${JSON.stringify(plan)}\n`);
         return plan ? 0 : 1;
       }
+      case '__switch': return await require('./switch.js').runSwitch(ctx);            // run by an attached terminal's key
       case 'rm': return await require('./commands/rm.js').run(rest, ctx);
       case 'search': return await require('./commands/search.js').run(rest, ctx);
       case 'view': return await require('./commands/view.js').run(rest, ctx);

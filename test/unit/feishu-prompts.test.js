@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseClaudePrompt, parseCodexPrompt, detectCodexPrompt } = require('../../src/agents/prompts.js');
+const { inputBox, parseClaudePrompt, parseCodexPrompt, detectCodexPrompt } = require('../../src/agents/prompts.js');
 
 /** What PEEK returns for a screen: non-blank rows, the last 50. @param {string} name */
 function peek(name) {
@@ -97,4 +97,23 @@ test('a numbered list in what Claude says is no dialog, whatever else is on the 
   assert.deepEqual(asks(' ❯ 1. Yes', '   2. No').options.map((/** @type {any} */ o) => o.label), ['Yes', 'No']);
   assert.equal(asks('   1. Yes', ' ❯ 2. No').question, 'Do you want to proceed?');
   assert.equal(asks('   1. a', '   2. b', rule, ' ❯ 3. Chat about this').options[0].label, 'a');
+});
+
+test('an agent\'s input: what is written there is told from what the agent suggests, dim or grey, on one row or more', () => {
+  const { input } = require('../../src/agents/claude.js');
+  const rule = `\x1b[0;38;2;138;138;138m${'─'.repeat(40)}\x1b[0m`;
+  const box = (/** @type {string[]} */ ...rows) => inputBox(['● Done.', '❯ what I said before', rule, ...rows, rule, '  ⏵⏵ auto mode on'].join('\n'), input);
+  assert.deepEqual(box('❯ '), { typed: '', quiet: '' });
+  assert.deepEqual(box('❯ \x1b[0;2mrun the tests\x1b[0m'), { typed: '', quiet: 'run the tests' });
+  assert.deepEqual(box('❯ \x1b[0;38;2;95;95;95mrun the tests\x1b[0m'), { typed: '', quiet: 'run the tests' });
+  assert.deepEqual(box('❯ \x1b[7mr\x1b[0;2mun the tests\x1b[0m'), { typed: '', quiet: 'run the tests' });
+  assert.deepEqual(box('❯ \x1b[0;2mrun the tests and\x1b[0m', '  \x1b[0;2mthen commit\x1b[0m'), { typed: '', quiet: 'run the tests and then commit' });
+  assert.deepEqual(box('❯ \x1b[0;2m把测试都跑\x1b[0m', '  \x1b[0;2m一遍\x1b[0m'), { typed: '', quiet: '把测试都跑一遍' });
+  assert.deepEqual(box('❯ half a thought'), { typed: 'half a thought', quiet: '' });
+  assert.deepEqual(box('❯ half\x1b[7m \x1b[0m'), { typed: 'half', quiet: '' });
+  assert.equal(inputBox('● Done.\n❯ said', input), null);
+  assert.ok(input.hint.test('Try "fix the tests"') && input.hint.test('Press up to edit queued messages') && !input.hint.test('try it again'));
+  const codex = require('../../src/agents/codex.js').input;
+  assert.deepEqual(inputBox('\x1b[0;1;48;2;65;69;76m›\x1b[0;48;2;65;69;76m \x1b[0;2;48;2;65;69;76mAsk Codex to do anything\x1b[0m', codex), { typed: '', quiet: 'Ask Codex to do anything' });
+  assert.equal(codex.suggests, false);
 });

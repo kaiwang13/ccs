@@ -44,10 +44,12 @@ test('a terminal attaching is given the actions and keys of the add-ons that are
 
   const spec = attachSpec({ sockPath: '/s', name: 'api', config: { addons: { leader: 'C-]', notes: { enabled: true } } }, flags: {}, addonsDir: dir });
   assert.deepEqual(spec.config.keys, { ...CCS_KEYS, leader: 'C-]', bindings: { n: 'notes.open' } });
-  assert.deepEqual(spec.config.actions, on.actions);
+  const { sessions, ...others } = spec.config.actions;
+  assert.deepEqual(others, on.actions);
   const plain = attachSpec({ sockPath: '/s', name: 'api', config: { addons: { leader: 'C-]' } }, flags: {}, addonsDir: dir });
   assert.equal(plain.config.keys, CCS_KEYS);
-  assert.equal('actions' in plain.config, false);
+  assert.deepEqual(plain.config.actions, { sessions }, 'ccs\'s own is there without any');
+  assert.deepEqual(sessions.slice(2), ['__switch']);
 });
 
 test('an add-on\'s keys that act at once go beside ccs\'s, with the words the bar says, and the configuration can name others', (t) => {
@@ -56,7 +58,7 @@ test('an add-on\'s keys that act at once go beside ccs\'s, with the words the ba
   assert.deepEqual(on.keys, { leader: 'C-]', bindings: { n: 'notes.open' }, direct: { 'M-n': 'notes.open' }, tips: { 'notes.open': 'notes' }, icons: { 'notes.open': '✎' }, nerdIcons: { 'notes.open': '\u{f03eb}' }, notes: { 'notes.open': 'Take a note' } });
   const keys = keysWith(on.keys);
   assert.deepEqual(keys.direct, { ...CCS_KEYS.direct, 'M-n': 'notes.open' }, 'ccs\'s own keys stay');
-  assert.deepEqual(Object.keys(keys.tips), ['buttons', 'detach', 'kick-others', 'notes.open'], 'how to click them comes first, then how to detach');
+  assert.deepEqual(Object.keys(keys.tips), ['buttons', 'sessions', 'detach', 'kick-others', 'notes.open'], 'how to click them comes first, then ccs\'s own');
   assert.deepEqual(keys.icons, { ...CCS_KEYS.icons, 'notes.open': '✎' });
   assert.deepEqual(keys.nerdIcons, { ...CCS_KEYS.nerdIcons, 'notes.open': '\u{f03eb}' });
   assert.deepEqual(keys.notes, { ...CCS_KEYS.notes, 'notes.open': 'Take a note' });

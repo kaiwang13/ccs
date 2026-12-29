@@ -103,4 +103,40 @@ function detectCodexPrompt(lines) {
   return null;
 }
 
-module.exports = { parseClaudePrompt, parseCodexPrompt, detectCodexPrompt, TYPED_OPTION_RE };
+/**
+ * An agent's input on its screen: `typed`, what is written there on its first row, and `quiet`, on all of them, what the agent says
+ * there itself, which it draws dim or grey. Null when its input is not there.
+ * @param {string} text the screen, with its colours @param {{sign: string, ruled: boolean, coloured: boolean}} input see the agent's `input`
+ * @returns {{typed: string, quiet: string}|null}
+ */
+function inputBox(text, { sign, ruled, coloured }) {
+  const rows = text.split('\n');
+  const bare = (/** @type {string} */ s) => s.replace(/\x1b\[[\d;:]*m/g, '');
+  const i = rows.findLastIndex((row, k) => bare(row).trimStart().startsWith(sign) && !(ruled && !/─{8}/.test(bare(rows[k - 1] || ''))));
+  if (i < 0) return null;
+  const read = (/** @type {string} */ row) => {
+    /** @type {{ch: string, quiet: boolean, cursor: boolean}[]} */ const cells = [];
+    let [quiet, cursor] = [false, false];
+    for (const m of row.matchAll(/\x1b\[([\d;:]*)m|([^\x1b])/gu)) {
+      if (m[2] !== undefined) { cells.push({ ch: m[2], quiet, cursor }); continue; }
+      // 2 is dim; 38 begins a colour, whose numbers are not to be taken for that
+      const codes = m[1].replace(/[34]8[;:](?:2(?:[;:]\d*){3}|5[;:]\d*)/g, (c) => (c[0] === '3' ? '38' : '48')).split(/[;:]/);
+      quiet = codes.includes('2') || (!coloured && codes.some((n) => n === '38' || /^(?:3[0-7]|9[0-7])$/.test(n)));
+      cursor = codes.includes('7');
+    }
+    // an agent that draws its own cursor has it on the first character of what it says there
+    cells.forEach((c, k) => { if (c.cursor && cells[k + 1] && cells[k + 1].quiet) c.quiet = true; });
+    const of = (/** @type {boolean} */ q) => cells.filter((c) => c.quiet === q).map((c) => c.ch).join('').trim();
+    return { typed: of(false), quiet: of(true) };
+  };
+  const { typed, quiet } = read(rows[i].slice(rows[i].indexOf(sign) + sign.length));
+  let all = quiet;
+  for (let k = i + 1; quiet && k < rows.length && bare(rows[k]).trim() && !/─{8}/.test(bare(rows[k])); k++) {
+    const more = read(rows[k]).quiet;
+    // folded where there was a space, which Chinese has none of
+    if (more) all += /[^\x00-\u2e7f]$/.test(all) && /^[^\x00-\u2e7f]/.test(more) ? more : ` ${more}`;
+  }
+  return { typed, quiet: all };
+}
+
+module.exports = { inputBox, parseClaudePrompt, parseCodexPrompt, detectCodexPrompt, TYPED_OPTION_RE };
