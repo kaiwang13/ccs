@@ -41,19 +41,20 @@ ccs update         # later: the next release
 
 `ccs doctor --lite` checks the machine and says how to fix what is not right. More under [Install](#install).
 
-**Status: v0.6.2.** Installs from a **prebuilt package** per platform (Linux x64/arm64, macOS arm64/x64) — no
-Node, npm or compiler needed (see [Install](#install)). v0.6.0 runs sessions on nmux, the session host made in Rust that
-installs beside `ccs`, and adds add-ons, among them [translate](docs/translate.md): write to the agent in Chinese and read
-its replies in Chinese, through a model you name. v0.5.0 added an optional **Feishu (Lark) add-on**: every session is a topic in one `ccs` Feishu
-group (or gets its own group, if you prefer), where you read the conversation as cards, send prompts, answer
-Claude's permission prompts and questions with a tap, interrupt, and wake a stopped session — from the phone or
-desktop app, in sync with the terminal ([`docs/feishu.md`](docs/feishu.md)). It is off unless you run
-`ccs feishu setup`, and being off changes nothing. Runs on **Linux and macOS** from one codebase, with every OS
-difference behind one platform seam (see [`CLAUDE.md`](CLAUDE.md)); hosts Claude Code and Codex CLI on the same
-terms. The automated suite (474 unit, 156 integration, 92 golden) passes in CI on both Linux and macOS. Against a real
-Feishu app, connecting, linking sessions, the topic layout and phone-to-terminal input are verified;
-the rest of the add-on's live checklist in [`docs/feishu.md`](docs/feishu.md) is not yet run. See
-[Limitations](#limitations) for what is not built yet.
+**Status: v0.7.0.** Runs on **Linux and macOS** from one codebase, with every OS difference behind one platform seam (see
+[`CLAUDE.md`](CLAUDE.md)), and hosts Claude Code and Codex CLI on the same terms. New in it:
+
+- **One command installs and updates**, and running sessions go on through an update, their agents undisturbed ([Update](#update)).
+- **A view made for a phone**, which `ccs` opens by itself in Termius: conversations as messages, answers with a tap, the session's
+  files ([`docs/phone.md`](docs/phone.md)).
+- **Alt+S goes on in another session**, Alt+K detaches every other terminal, and Alt+M has the mouse on the bar's buttons.
+- Running sessions are on [nmux](https://github.com/kaiwang13/nmux-rs) 0.20, the session host made in Rust that installs beside `ccs`.
+
+Two add-ons come with it, off until you turn them on: [translate](docs/translate.md), to write to the agent in Chinese and read its
+replies in Chinese, through a model you name; and [**Feishu (Lark)**](docs/feishu.md), where every session is a topic in one `ccs`
+group, to read the conversation as cards, send prompts, answer Claude's questions with a tap, and wake a stopped session. Against a
+real Feishu app, connecting, linking sessions, the topic layout and phone-to-terminal input are verified; the rest of the live
+checklist in its page is not yet run. See [Limitations](#limitations) for what is not built yet.
 
 ## Requirements
 
