@@ -3,6 +3,7 @@
 /** Claude Code transcript (`<claudeHome>/projects/<dir>/<sessionId>.jsonl`) → normalised events (spec §6.3). */
 const fs = require('node:fs');
 const path = require('node:path');
+const { fileEvent, linesIn } = require('./events.js');
 
 /** @typedef {import('./events').TEvent} TEvent */
 
@@ -85,11 +86,34 @@ function parseClaudeRecord(r) {
       const k = `${key}:${i}`;
       if (b.type === 'text' && typeof b.text === 'string' && b.text) out.push({ kind: 'text', key: k, text: b.text });
       else if (b.type === 'thinking' && typeof b.thinking === 'string' && b.thinking) out.push({ kind: 'thinking', key: k, text: b.thinking });
-      else if (b.type === 'tool_use') out.push({ kind: 'tool', key: k, toolId: String(b.id || ''), name: String(b.name || 'tool'), input: toolInput(b.input) });
+      else if (b.type === 'tool_use') {
+        const about = b.input && typeof b.input.description === 'string' && b.input.description.trim();
+        out.push({ kind: 'tool', key: k, toolId: String(b.id || ''), name: String(b.name || 'tool'), input: toolInput(b.input), ...(about ? { about } : {}) });
+      }
     });
     return out;
   }
   return [];
+}
+
+/** A message sent while Claude was at work, which it keeps beside the turn it came into; its own reminders are not that. @param {any} r @returns {TEvent[]} */
+function claudeQueued(r) {
+  const a = r && r.type === 'attachment' && r.isSidechain !== true && r.attachment;
+  if (!a || a.type !== 'queued_command' || a.commandMode !== 'prompt' || a.isMeta === true || typeof r.uuid !== 'string') return [];
+  const text = blockText(a.prompt);
+  return text.trim() ? [{ kind: 'prompt', key: r.uuid, text }] : [];
+}
+
+/** What a record says Claude did to files: it keeps what its tools for files answered. @param {any} r @returns {import('./events').FileEvent[]} */
+function claudeFiles(r) {
+  const t = r && r.type === 'user' && r.isSidechain !== true && r.toolUseResult;
+  if (!t || typeof t !== 'object') return [];
+  if (t.type === 'text' && t.file && typeof t.file.filePath === 'string') return [fileEvent(t.file.filePath, 'read')];
+  if (typeof t.filePath !== 'string' || !Array.isArray(t.structuredPatch)) return [];
+  if (t.type === 'create') return [fileEvent(t.filePath, 'new', [], linesIn(t.content))];
+  const hunks = t.structuredPatch.filter((/** @type {any} */ h) => h && Array.isArray(h.lines))
+    .map((/** @type {any} */ h) => ({ oldStart: Number(h.oldStart) || 1, newStart: Number(h.newStart) || 1, lines: h.lines.map(String) }));
+  return [fileEvent(t.filePath, 'changed', hunks)];
 }
 
 /** The transcript file for a session id, found by scanning project directories (as ccs's own nfsworker does), or null.
@@ -105,4 +129,4 @@ function findClaudeTranscript(projectsDir, sessionId) {
   return null;
 }
 
-module.exports = { parseClaudeRecord, findClaudeTranscript };
+module.exports = { parseClaudeRecord, claudeQueued, claudeFiles, findClaudeTranscript };

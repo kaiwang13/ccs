@@ -4,6 +4,7 @@
  *  Only `event_msg` records are read, so each item has exactly one owner (the response_item stream duplicates them). */
 const fs = require('node:fs');
 const path = require('node:path');
+const { fileEvent, hunksOf, linesIn } = require('./events.js');
 
 /** @typedef {import('./events').TEvent} TEvent */
 
@@ -60,12 +61,28 @@ function parseCodexRecord(r) {
   }
 }
 
-/** The newest rollout file whose name carries `threadId` (a thread can continue into later files), or null.
- *  @param {string} sessionsDir @param {string} threadId */
-function findCodexRollout(sessionsDir, threadId) {
-  if (typeof threadId !== 'string' || !THREAD_RE.test(threadId)) return null;
-  let best = null;
-  let bestMtime = -Infinity;
+/** Whether a record begins one of Codex's turns or ends one, null for any other. @param {any} r @returns {'begun'|'ended'|null} */
+function codexTurn(r) {
+  const type = r && r.type === 'event_msg' && r.payload && r.payload.type;
+  return type === 'task_started' ? 'begun' : type === 'task_complete' || type === 'turn_aborted' ? 'ended' : null;
+}
+
+/** What a record says Codex did to files. @param {any} r @returns {import('./events').FileEvent[]} */
+function codexFiles(r) {
+  const it = r && r.type === 'event_msg' && r.payload && r.payload.type === 'item_completed' && r.payload.item;
+  if (!it || it.type !== 'FileChange' || it.status === 'failed' || !it.changes || typeof it.changes !== 'object') return [];
+  return Object.entries(it.changes).map(([file, c]) => {
+    if (c && c.type === 'add') return fileEvent(file, 'new', [], linesIn(c.content));
+    if (c && c.type === 'delete') return fileEvent(file, 'gone');
+    return fileEvent((c && typeof c.move_path === 'string' && c.move_path) || file, 'changed', hunksOf(String((c && c.unified_diff) || '')));
+  });
+}
+
+/** Every rollout file whose name carries `threadId`, the newest first: a thread goes on in another each time it is opened again.
+ *  @param {string} sessionsDir @param {string} threadId @returns {string[]} */
+function codexRollouts(sessionsDir, threadId) {
+  if (typeof threadId !== 'string' || !THREAD_RE.test(threadId)) return [];
+  /** @type {{p: string, m: number}[]} */ const out = [];
   /** @param {string} dir @param {number} depth */
   const scan = (dir, depth) => {
     let entries;
@@ -74,13 +91,14 @@ function findCodexRollout(sessionsDir, threadId) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) { if (depth < 3) scan(p, depth + 1); continue; }
       if (!e.name.startsWith('rollout-') || !e.name.endsWith('.jsonl') || !e.name.includes(threadId)) continue;
-      let m;
-      try { m = fs.statSync(p).mtimeMs; } catch { continue; }
-      if (m > bestMtime) { best = p; bestMtime = m; }
+      try { out.push({ p, m: fs.statSync(p).mtimeMs }); } catch { /* it has gone */ }
     }
   };
   scan(sessionsDir, 0);
-  return best;
+  return out.sort((a, b) => b.m - a.m).map((f) => f.p);
 }
 
-module.exports = { parseCodexRecord, findCodexRollout };
+/** The newest rollout file whose name carries `threadId`, or null. @param {string} sessionsDir @param {string} threadId */
+const findCodexRollout = (sessionsDir, threadId) => codexRollouts(sessionsDir, threadId)[0] || null;
+
+module.exports = { parseCodexRecord, codexTurn, codexFiles, codexRollouts, findCodexRollout };

@@ -17,6 +17,7 @@ const SEQ = {
   '\x1b[A': 'up', '\x1b[B': 'down', '\x1b[C': 'right', '\x1b[D': 'left', '\x1bOA': 'up', '\x1bOB': 'down', '\x1bOC': 'right',
   '\x1bOD': 'left', '\x1b[H': 'home', '\x1bOH': 'home', '\x1b[1~': 'home', '\x1b[7~': 'home', '\x1b[F': 'end', '\x1bOF': 'end',
   '\x1b[4~': 'end', '\x1b[8~': 'end', '\x1b[3~': 'delete', '\x1b\r': 'newline', '\x1b[5~': 'page-up', '\x1b[6~': 'page-down',
+  '\x1b[Z': 'back-tab',
 };
 /** @type {Record<string, string>} */
 const CTRL = {
@@ -25,7 +26,7 @@ const CTRL = {
 };
 
 /**
- * Splits what a read gave into keys, text and mouse reports. A lone ESC at the end of a read is the Esc key; an escape
+ * Splits what a read gave into keys, text and mouse reports. A lone ESC at the end of a read, or before another, is the Esc key; an escape
  * sequence it does not know is dropped; a bracketed paste is text, its line ends as they are.
  * @param {string} s @param {{inPaste: boolean}} state carried between reads, for a paste that spans them
  * @returns {Input[]}
@@ -51,7 +52,7 @@ function parseInput(s, state) {
     if (s.startsWith(PASTE_START, i)) { state.inPaste = true; i += PASTE_START.length; continue; }
     const ch = s[i];
     if (ch === '\x1b') {
-      if (i + 1 === s.length) { out.push({ key: 'escape' }); i++; continue; }
+      if (i + 1 === s.length || s[i + 1] === '\x1b') { out.push({ key: 'escape' }); i++; continue; }
       const mouse = /^\x1b\[<(\d+);(\d+);(\d+)([Mm])/.exec(s.slice(i, i + 32));
       if (mouse) {
         out.push({ mouse: { b: Number(mouse[1]), x: Number(mouse[2]), y: Number(mouse[3]), up: mouse[4] === 'm' } });

@@ -8,9 +8,10 @@ const { Terminal } = require('@xterm/headless');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * @param {{file: string, args: string[], env: object, cwd: string, cols?: number, rows?: number, scrollback?: number}} o
+ * @param {{file: string, args: string[], env: object, cwd: string, cols?: number, rows?: number, scrollback?: number, name?: string}} o `name`: what it says it is when
+ *   it is asked (XTVERSION), in place of xterm.js's own answer
  */
-function spawnInTerminal({ file, args, env, cwd, cols = 100, rows = 30, scrollback = 5000 }) {
+function spawnInTerminal({ file, args, env, cwd, cols = 100, rows = 30, scrollback = 5000, name }) {
   const term = new Terminal({ cols, rows, scrollback, allowProposedApi: true });
   const p = pty.spawn(file, args, { name: 'xterm-256color', cols, rows, cwd, env, encoding: null });
   const chunks = [];
@@ -20,6 +21,9 @@ function spawnInTerminal({ file, args, env, cwd, cols = 100, rows = 30, scrollba
     chunks.push(Buffer.from(b));
     pending = pending.then(() => new Promise((r) => term.write(b, r)));
   });
+  if (name) {
+    term.parser.registerCsiHandler({ prefix: '>', final: 'q' }, () => { p.write(`\x1bP>|${name}\x1b\\`); return true; });
+  }
   const exited = new Promise((resolve) => p.onExit((e) => resolve(e)));
   const api = {
     pty: p,

@@ -32,6 +32,15 @@ module.exports = {
   capabilities,
   /** The key that opens what is in Claude's input in an editor (VISUAL, else EDITOR): Ctrl+G. */
   draftKey: '\x07',
+  /** The key that goes to the next permission mode, Shift+Tab, how the row below Claude's input names the one it is in, after its
+   * sign, and what is there instead in the one it begins in. */
+  mode: { key: '\x1b[Z', shown: /[⏵⏸]\s*([a-z][a-z ]*?)(?: mode)? on\b/i, plain: /\? for shortcuts/ },
+  /** The row of its input: its sign, whether a rule is above it, and whether what is typed there has a colour of its own; what
+   * Claude suggests there is grey or dim, and what you type is neither. */
+  input: { sign: '❯', ruled: true, coloured: false },
+  /** What is asked of it so often that a phone has a button for it; `screen`: it answers with a menu on its screen. */
+  commands: [{ name: 'Continue', say: 'continue' }, { name: 'Change the model', say: '/model', screen: true },
+    { name: 'Compact it', say: '/compact' }, { name: 'New conversation', say: '/clear' }],
   resolveBin: (paths, config) => resolveClaudeBin(paths, config),
   extraArgsAllow: (config) => config.claude.extraArgsAllow,
   buildLaunch: (ctx) => buildLaunch(ctx),

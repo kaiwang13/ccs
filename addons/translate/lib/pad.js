@@ -11,7 +11,7 @@ const path = require('node:path');
 const { addonConfig, currentSession, insert, stateDir, useProxy } = require('../../../src/addon/sdk.js');
 const { providerOf } = require('./provider.js');
 const { translate } = require('./translate.js');
-const { parseInput, Draft } = require('./keys.js');
+const { parseInput, Draft } = require('../../../src/addon/sdk.js').ui;
 const { draw } = require('./screen.js');
 
 /** Where a session's unsent draft waits. @param {string} name */

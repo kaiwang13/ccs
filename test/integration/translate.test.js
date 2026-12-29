@@ -13,6 +13,7 @@ const { closeNfsWorker } = require('../../src/common/nfsworker.js');
 const { makeCcsEnv, runCcs, REPO } = require('../helpers/ccsenv.js');
 const { spawnInTerminal } = require('../helpers/ptyterm.js');
 const { startFakeOpenAI } = require('../helpers/fakeopenai.js');
+const { waitFor } = require('../helpers/waitfor.js');
 const { nmuxBin } = require('../../src/common/nmuxbin.js');
 
 test.after(() => closeNfsWorker());
@@ -214,4 +215,69 @@ test('the reader shows the agent\'s replies as Markdown, with the Chinese of wha
   await term.waitText(/reply 2 of 2 · 中文/, 10000);
   term.write('q');
   await waitGone(term, /reply 2 of 2/);
+});
+
+/** A stand-in for Codex, which runs its editor with the terminal as it stands and then draws only its input again: what it said is in the terminal's own scrollback. */
+const CODEX = `#!/usr/bin/env node
+const fs = require('fs'), cp = require('child_process'), os = require('os'), path = require('path');
+const out = (s) => process.stdout.write(s);
+let draft = '把分页改成按时间';
+for (let i = 1; i <= 60; i++) out('said ' + i + '\\r\\n');
+const box = () => out('\\r\\n\\x1b[48;5;238m\\x1b[2K\\u203a ' + draft + '\\x1b[0m\\r\\n  footer');
+box();
+process.stdin.setRawMode(true);
+process.stdin.on('data', (d) => {
+  if (d.toString() !== '\\x07') return;
+  const f = path.join(os.tmpdir(), 'codex-draft-' + process.pid + '.md');
+  fs.writeFileSync(f, draft);
+  process.stdin.setRawMode(false);
+  process.stdin.pause();
+  cp.spawnSync(process.env.VISUAL.split(' ')[0], [f], { stdio: 'inherit' });
+  process.stdin.setRawMode(true);
+  process.stdin.resume();
+  draft = fs.readFileSync(f, 'utf8').trim();
+  fs.rmSync(f);
+  out('\\x1b[2A\\r\\x1b[J');
+  box();
+});
+for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
+`;
+
+test('Codex has its screen back as it was when the page for its draft closes, whichever way that goes', { skip, timeout: 90000 }, async (t) => {
+  const api = await startFakeOpenAI({ reply: () => 'Paginate by time.' });
+  t.after(() => api.close());
+  const ctx = makeCcsEnv(t, { config: { addons: { translate: { enabled: true, provider: { baseUrl: api.baseUrl, model: 'm' } } } } });
+  ctx.env.CCS_CODEX_BIN = path.join(ctx.home, 'codex');
+  fs.writeFileSync(ctx.env.CCS_CODEX_BIN, CODEX, { mode: 0o755 });
+  const term = spawnInTerminal({ file: process.execPath, args: [CCS, 'new', 'cx', '--agent', 'codex'], env: ctx.env, cwd: ctx.work, cols: 100, rows: 30 });
+  t.after(() => term.kill());
+  await term.waitText(/said 60\s+› 把分页改成按时间/, 30000);
+  const said = async () => (await screen(term)).match(/said \d+/g) || [];
+  await waitFor(async () => (await said()).length > 20);
+  const before = await said();
+  for (const [key, draft] of [['\x1b', /› 把分页改成按时间/], ['\r', /› Paginate by time\./]]) {
+    term.write('\x1bg');
+    await term.waitText(/Enter use the English · Tab again · Esc keep the Chinese/, 10000);
+    assert.deepEqual(await said(), []);
+    term.write(key);
+    await waitGone(term, /Enter use the English|中 → EN/);
+    await waitFor(async () => draft.test(await screen(term)));
+    assert.deepEqual(await said(), before);                  // all of it, there again
+    assert.doesNotMatch(await screen(term), /─ English/);     // and nothing of the page
+  }
+});
+
+test('an agent that clears nothing has its screen back as it was when the draft\'s page closes', { skip, timeout: 90000 }, async (t) => {
+  const { term } = await setup(t);
+  const before = await screen(term);
+  assert.match(before, /history line 40/);
+  term.write('把分页改成按时间\x07');
+  await term.waitText(/Enter use the English · Tab again · Esc keep the Chinese/, 10000);
+  assert.doesNotMatch(await screen(term), /history line/);
+  term.write('\r');
+  await waitGone(term, /Enter use the English/);
+  await term.waitText(/EDITED: Paginate by time\./, 10000);
+  const after = await screen(term);
+  assert.match(after, /history line 39\s*\n\s*history line 40/);      // what was there, there again
+  assert.doesNotMatch(after, /─ English|中 → EN/);                     // and nothing of the page
 });

@@ -262,6 +262,7 @@ other terminal and keeps yours. **Alt+M** lets you click these on the bar at the
 | `ccs stop NAME\|--all`                                                                             | Stop cleanly — `/exit` when idle, then SIGTERM. `claude` is never force-killed                                                                    |
 | `ccs restart NAME\|--all`                                                                         | Stop and start again with `--resume`; clears `FAILED`/`BLOCKED`/`EXITED`. `--all`: every session but those stopped with `ccs stop` |
 | `ccs reload NAME\|--all`                                                                          | Put a running session under this version of ccs without stopping its agent: see [Update](#update) |
+| `ccs phone [NAME]`| The view made for a phone, in any terminal; on a phone ccs opens it by itself: [docs/phone.md](docs/phone.md) |
 | `ccs font [yes\|no]`                                                                              | Say whether this terminal's font has icons for the bar's buttons |
 | `ccs rm NAME`                                                                                     | Remove a stopped session. **Claude's transcript is kept**                                                                                        |
 | `ccs search PATTERN [NAME…] [--since T] [--until T] [-i] [--json]`                               | Every line any session printed that matches, ended sessions too: name, time, line number                                                               |
@@ -487,6 +488,13 @@ it on:
 gives it to every terminal attached with `all`. `none`, the default, gives it to none. The setting is read when a
 terminal attaches, and your terminal has to allow programs to set the clipboard too. Nothing in a session can read
 your clipboard through ccs.
+
+### On a phone
+
+In Termius on a phone `ccs`, `ccs a NAME` and `ccs new` open a view made for it by themselves: your sessions with those that need you
+first, conversations laid out for a narrow screen, Claude's and Codex's questions answered with a tap, and files to read, in English or
+in Chinese. The session stays as wide as your desk's terminal has it, and at a desk nothing is different. See
+[docs/phone.md](docs/phone.md).
 
 ### Translate
 

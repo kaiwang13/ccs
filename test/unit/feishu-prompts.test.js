@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { parseClaudePrompt, detectCodexPrompt } = require('../../addons/feishu/lib/prompts.js');
+const { parseClaudePrompt, parseCodexPrompt, detectCodexPrompt } = require('../../src/agents/prompts.js');
 
 /** What PEEK returns for a screen: non-blank rows, the last 50. @param {string} name */
 function peek(name) {
@@ -43,7 +43,7 @@ test('a numbered list earlier on screen is not the dialog: the last option block
 
 test('options must run 1, 2, 3 in order; a screen without "1." has no dialog', () => {
   assert.equal(parseClaudePrompt(['nothing here', '2. stray']), null);
-  const p = parseClaudePrompt([' Question?', ' 1. a', ' 3. skipped two']);
+  const p = parseClaudePrompt([' Question?', ' ❯ 1. a', ' 3. skipped two']);
   assert.ok(p);
   assert.deepEqual(p.options.map((o) => o.key), ['1']);
 });
@@ -72,4 +72,29 @@ test('Claude question dialog (AskUserQuestion): numbered choices with their desc
   assert.equal(p.options[2].label, 'Type something.');
   assert.equal(p.multi, false);
   assert.equal(parseClaudePrompt([...peek('claude-ask-question.txt'), 'Space to select · Enter to confirm']).multi, true);
+});
+
+test('Codex\'s answers are read with the one that is chosen, with numbers or without, and long ones whole', () => {
+  const ask = ['› run it', '  Would you like to run the following command?', '  $ npm test'];
+  const plain = [...ask, '    Yes, just this once', '  › Yes, and don\'t ask again for this command in', '      this session', '    No, and tell Codex what to do differently', '  Enter to confirm, Esc to cancel'];
+  const all = ['Yes, just this once', 'Yes, and don\'t ask again for this command in this session', 'No, and tell Codex what to do differently'];
+  assert.deepEqual(parseCodexPrompt(plain), { question: 'Would you like to run the following command?', detail: ['$ npm test'], options: all, at: 1 });
+  const numbered = [...ask, '› 1. Yes, just this once', '  2. No, continue without running it'];
+  assert.deepEqual(parseCodexPrompt(numbered), { question: 'Would you like to run the following command?', detail: ['$ npm test'], options: ['Yes, just this once', 'No, continue without running it'], at: 0 });
+  assert.equal(/** @type {any} */ (parseCodexPrompt([...ask, '    Yes, just this once', '    No, continue without running it'])).at, -1);
+  assert.equal(parseCodexPrompt(['› hello', 'Yes, it is']), null);
+});
+
+test('a numbered list in what Claude says is no dialog, whatever else is on the screen', () => {
+  const said = ['● The fix is ready.', '  What happens next', '  1. I run the tests.', '  2. I publish it, which takes', '     a while.', '  Shall I go on?', '✻ Baked for 10s'];
+  const rule = '─'.repeat(40);
+  assert.equal(parseClaudePrompt([...said, rule, '❯ ', rule, '  ⏵⏵ auto mode on']), null);
+  assert.equal(parseClaudePrompt([...said, rule, '❯ yes, go on', rule]), null);
+  assert.equal(parseClaudePrompt(said), null);                                   // the input box may be out of sight
+  assert.equal(parseClaudePrompt(['❯ 1. do this', '  2. and that', '● Done.', rule, '❯ ', rule]), null);     // a list of yours
+  // a dialog under such a list is one, wherever its choice is
+  const asks = (/** @type {string[]} */ ...o) => /** @type {any} */ (parseClaudePrompt([...said, rule, ' Do you want to proceed?', ...o]));
+  assert.deepEqual(asks(' ❯ 1. Yes', '   2. No').options.map((/** @type {any} */ o) => o.label), ['Yes', 'No']);
+  assert.equal(asks('   1. Yes', ' ❯ 2. No').question, 'Do you want to proceed?');
+  assert.equal(asks('   1. a', '   2. b', rule, ' ❯ 3. Chat about this').options[0].label, 'a');
 });

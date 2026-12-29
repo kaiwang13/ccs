@@ -91,7 +91,8 @@ const DEFAULTS = deepFreeze({
   // Programs beside ccs that it runs and never loads (src/addon/host.js). leader: the key before an add-on's key while
   // attached (agents take every key, so none is taken without it). Each add-on has a section of its own, by its name,
   // which the add-on checks: { "translate": { "enabled": true, … } }.
-  addons: { leader: 'C-]' },
+  // `ccs phone` is what ccs opens on a phone (src/cli/phone.js), and nothing anywhere else.
+  addons: { leader: 'C-]', phone: { enabled: true } },
 });
 
 /** @typedef {typeof DEFAULTS} Config */

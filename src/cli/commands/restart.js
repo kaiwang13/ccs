@@ -65,4 +65,4 @@ async function run(argv, ctx) {
   return failed.length || own ? 1 : 0;
 }
 
-module.exports = { run };
+module.exports = { run, restartOne };

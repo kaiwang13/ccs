@@ -3,10 +3,10 @@
 /**
  * The one screen both ways of writing in Chinese show: the Chinese above, the English below as it comes, and the keys at the
  * foot; and the reader's sheet of Markdown. Drawn whole each time, on whatever screen the terminal is on: nmux lends it on
- * the alternate screen, and an agent hands its editor the terminal as it is.
+ * the alternate screen, and an agent's editor goes there itself.
  */
-const { charWidth, width, wrap } = require('./width.js');
-const { S } = require('./markdown.js');
+const { charWidth, width, wrap } = require('../../../src/addon/sdk.js').ui;
+const { S } = require('../../../src/addon/sdk.js').ui;
 
 const DIM = '\x1b[2m';
 const BOLD = '\x1b[1m';
@@ -84,7 +84,7 @@ const sgr = (style) => (style ? `\x1b[${SGR.filter(([bit]) => style & bit).map((
 
 /**
  * A row of cells as the terminal is sent it, cut to `cols` cells, what is in the selection reversed.
- * @param {import('./markdown').Cell[]} cells @param {number} cols @param {{a: number, b: number}|null} [sel]
+ * @param {import('../../../src/addon/ui/markdown').Cell[]} cells @param {number} cols @param {{a: number, b: number}|null} [sel]
  */
 function paint(cells, cols, sel) {
   let out = '';
@@ -107,7 +107,7 @@ function paint(cells, cols, sel) {
 /**
  * Rows to read, from row `scroll`, under a title and above the keys: the screen, how far it can scroll, and the row it shows
  * first.
- * @param {{cols: number, rows: number, title: string, status?: string, lines: import('./markdown').Row[],
+ * @param {{cols: number, rows: number, title: string, status?: string, lines: import('../../../src/addon/ui/markdown').Row[],
  *          sel?: {a: number, b: number}|null, scroll: number, hints: string}} v
  * @returns {{screen: string, maxScroll: number, top: number}}
  */

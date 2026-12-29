@@ -6,8 +6,9 @@ const { loadConfig } = require('../common/config.js');
 const { ensureRuntime } = require('nmux/platform/runtime');
 const { createRegistry } = require('../common/registry.js');
 const { UsageError } = require('./args.js');
-const { spawn } = require('node:child_process');
 const { addonCommand } = require('../addon/host.js');
+const { runAddon } = require('./runaddon.js');
+const { onPhone, phoneArgv } = require('./phone.js');
 
 const USAGE = `usage:
   ccs                                   picker on a terminal, otherwise ccs ls
@@ -22,6 +23,7 @@ const USAGE = `usage:
   ccs rm NAME
   ccs search PATTERN [NAME…] [--since T] [--until T] [-i] [--json]   in every kept history, ended sessions too
   ccs view NAME [--at T|--row N|--grep RE] [--times]   a session's history in a pager; T: 2026-11-01 14:00, 14:00, yesterday, 2h
+  ccs phone [NAME]                      the view made for a phone, which ccs opens there by itself (docs/phone.md)
   ccs font [yes|no]                     whether this terminal's font has icons for the bar's buttons
   ccs doctor [--lite] [--accept-config]
   ccs proxy [default|session|feishu|no-proxy|check …]   see and change the proxies (ccs proxy help)
@@ -48,20 +50,6 @@ function makeContext({ env, out, err, stdin }) {
 }
 
 /**
- * Runs an add-on's command until it ends, with this terminal's input, and what it says passed on: its exit code.
- * @param {string[]} argv @param {any} ctx @returns {Promise<number>}
- */
-function runAddon(argv, ctx) {
-  return new Promise((resolve) => {
-    const child = spawn(argv[0], argv.slice(1), { stdio: [ctx.stdin && ctx.stdin.fd === 0 ? 'inherit' : 'ignore', 'pipe', 'pipe'], env: ctx.env });
-    child.stdout.pipe(ctx.out, { end: false });
-    child.stderr.pipe(ctx.err, { end: false });
-    child.on('error', (e) => { ctx.err.write(`ccs: could not run ${argv[1]}: ${e.message}\n`); resolve(1); });
-    child.on('close', (code, signal) => resolve(code ?? (signal ? 1 : 0)));
-  });
-}
-
-/**
  * @param {string[]} argv
  * @param {{env?: any, stdout?: any, stderr?: any, stdin?: any}} [io]
  * @returns {Promise<number>}
@@ -80,6 +68,7 @@ async function main(argv, io = {}) {
     ensureRuntime(ctx.paths);
     switch (cmd) {
       case undefined:
+        if (await onPhone(ctx)) return await runAddon(phoneArgv(ctx.config), ctx);
         if (stdin.isTTY && out.isTTY) return await require('./picker.js').runPicker({ paths: ctx.paths, ctx });
         return await require('./commands/ls.js').run([], ctx);
       case 'new': return await require('./commands/new.js').run(rest, ctx);

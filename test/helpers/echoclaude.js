@@ -4,10 +4,13 @@
 // client itself never emits them. It:
 //  - writes $HOME/.claude/sessions/<pid>.json with a real procStart and pidDomain (claudewatch accepts it)
 //  - prints `echoclaude <name> <sessionId>` and `history line 1..N`, then a `❯ ` prompt
-//  - raw mode; echoes printable characters, UTF-8 too; on CR prints `RECEIVED: <line>`; exits 0 on the line `/exit`
+//  - raw mode; echoes printable characters, UTF-8 too, a bracketed paste as if typed; on CR prints `RECEIVED: <line>`; exits 0 on the line `/exit`
 //  - Ctrl+G edits the line as Claude does: in $VISUAL or else $EDITOR, split on spaces, with a file holding it last,
 //    which is the line afterwards unless the editor failed; prints `EDITED: <line>`
+//  - Shift+Tab says the mode it is in then, in a row of its own, as Claude does
 //  - records argv/env/cwd to $HOME/echoclaude-<pid>.json
+//  - the line `/ask` has it ask for a permission as Claude does, and say in its session file that it waits: 1, 2 or 3 answers,
+//    and it prints `ANSWER: <key>`; Esc prints `KEY: 1b`
 //  - options from $HOME/echoclaude.json: {"historyLines": 40, "frame": false}; with `frame` its prompt is a box it draws again
 //    after every key and every change of size, by moves relative to its cursor, which it leaves on an empty row below, as Claude does
 const fs = require('fs');
@@ -37,7 +40,7 @@ const sessFile = path.join(sessDir, `${process.pid}.json`);
 
 try { fs.writeFileSync(path.join(home, `echoclaude-${process.pid}.json`), JSON.stringify({ argv, env: process.env, cwd: process.cwd() })); } catch { /* best effort */ }
 
-function writeSessionJson(status) {
+function writeSessionJson(status, waitingFor) {
   fs.mkdirSync(sessDir, { recursive: true });
   const now = Date.now();
   const tmp = `${sessFile}.tmp`;
@@ -45,7 +48,7 @@ function writeSessionJson(status) {
     pid: process.pid, sessionId, cwd: process.cwd(), startedAt: now, procStart, version: 'echoclaude',
     kind: 'interactive', entrypoint: 'cli', pidDomain,
     messagingSocketPath: path.join(process.env.XDG_RUNTIME_DIR || '/tmp', 'cc-socks', `${process.pid}.sock`),
-    name, nameSource: 'user', status, updatedAt: now, statusUpdatedAt: now,
+    name, nameSource: 'user', status, ...(waitingFor ? { waitingFor } : {}), updatedAt: now, statusUpdatedAt: now,
   }));
   fs.renameSync(tmp, sessFile);
 }
@@ -87,11 +90,24 @@ function editLine() {
   out(`\r\nEDITED: ${line}\r\n❯ ${line}`);
 }
 
+let asking = false;
+/** Its dialog for a permission. */
+function ask() {
+  asking = true;
+  out(`${'─'.repeat(40)}\r\nBash command\r\n\r\n  rm -r build\r\n\r\nDo you want to proceed?\r\n❯ 1. Yes\r\n  2. Yes, and don't ask again\r\n  3. No\r\n`);
+  writeSessionJson('waiting', 'permission prompt');
+}
+
 const decoder = new (require('string_decoder').StringDecoder)('utf8');
 process.stdin.on('data', (data) => {
-  for (const ch of decoder.write(data)) {
+  for (const ch of decoder.write(data).replace(/\x1b\[20[01]~/g, '')) {
     const b = /** @type {number} */ (ch.codePointAt(0));
-    if (opts.frame) {
+    if (asking) {
+      if (b < 0x31 || b > 0x33) continue;
+      asking = false;
+      out(`\x1b[2J\x1b[HANSWER: ${ch}\r\n❯ `);
+      writeSessionJson('idle');
+    } else if (opts.frame) {
       const said = b === 0x0d ? `RECEIVED: ${line}\r\n` : '';
       if (b === 0x0d) line = '';
       else if (b >= 0x20 && b !== 0x7f) line += ch;
@@ -101,6 +117,7 @@ process.stdin.on('data', (data) => {
     } else if (b === 0x0d) {
       out(`\r\nRECEIVED: ${line}\r\n`);
       if (line === '/exit') return quit(0);
+      if (line === '/ask') { line = ''; ask(); continue; }
       line = '';
       out('❯ ');
     } else if (b === 0x7f || b === 0x08) {
@@ -109,6 +126,7 @@ process.stdin.on('data', (data) => {
       line += ch;
       out(ch);
     } else {
+      if (data.includes('\x1b[Z')) { out('\r\nKEY: 1b\r\n  ⏸ plan mode on · 2 shells\r\n❯ '); break; }
       out(`\r\nKEY: ${b.toString(16).padStart(2, '0')}\r\n❯ ${line}`);
     }
   }

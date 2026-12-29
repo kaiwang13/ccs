@@ -14,11 +14,15 @@ const RULE_RE = /^[\s─━╌┄┈═_-]*$/;
 const MORE_RE = /^\s*↓/;
 /** Claude's question dialog also offers "Type something." and "Chat about this": answers that need typing at the terminal. */
 const TYPED_OPTION_RE = /^(type something|chat about this)\b/i;
+/** The option that is selected, and Claude's input box, or a message of yours, which begin with the same sign. */
+const SELECTED_RE = /^\s*[❯›>]\s*[1-9]\.\s/;
+const INPUT_RE = /^\s*❯(?!\s*[1-9]\.\s)/;
 const MULTI_SELECT_RE = /space to (select|toggle)/i;
 const CODEX_QUESTION_RE = /^\s*(Would you like to .+\?)\s*$/;
 
 /**
- * The last numbered option block on screen, with the question lines right above it.
+ * The last numbered option block on screen, with the question lines right above it. A list in what Claude says is numbered too:
+ * a dialog has one of its options selected, and is there in place of the input box, so that no such line comes after it.
  * @param {string[]} lines
  * @returns {{question: string, options: {key: string, label: string}[], more: boolean, multi: boolean, heads: Record<string, string>}|null}
  * `heads` maps each option to its first line alone: a question dialog puts a description on the lines below it, which
@@ -54,10 +58,40 @@ function parseClaudePrompt(lines) {
       if (CHROME_RE.test(s)) continue;
       question.unshift(s);
     }
-    best = { question: question.join('\n'), options, more, multi: lines.some((l) => MULTI_SELECT_RE.test(String(l ?? ''))), heads };
+    const multi = lines.slice(i).some((l) => MULTI_SELECT_RE.test(String(l ?? '')));
+    // what is selected may be an answer under a rule, or, with several to choose, the button that submits them
+    const dialog = multi || (lines.slice(i).some((l) => SELECTED_RE.test(String(l ?? ''))) && !lines.slice(j).some((l) => INPUT_RE.test(String(l ?? ''))));
+    best = dialog ? { question: question.join('\n'), options, more, multi, heads } : null;
     i = j - 1;
   }
   return best;
+}
+
+/** One of Codex's answers: what it says, after the sign of the one that is chosen and, where it has them, its number. */
+const CODEX_OPTION_RE = /^(\s*[›❯>]\s|\s*)(?:\d\.\s+)?((?:Yes|No|Cancel)\b.*?)\s*$/;
+
+/**
+ * Codex's approval question with its answers, which are gone through with the arrows: the one that is chosen has a sign before it.
+ * `at` is that one, -1 when none has it; `detail` is what is between the question and the answers.
+ * @param {string[]} lines @returns {{question: string, detail: string[], options: string[], at: number}|null}
+ */
+function parseCodexPrompt(lines) {
+  const found = detectCodexPrompt(lines);
+  if (!found) return null;
+  const from = lines.findLastIndex((l) => l.trim() === found.question) + 1;
+  /** @type {string[]} */ const detail = [];
+  /** @type {string[]} */ const options = [];
+  let at = -1;
+  for (const line of lines.slice(from)) {
+    const m = CODEX_OPTION_RE.exec(line);
+    if (m) {
+      if (/[›❯>]/.test(m[1])) at = options.length;
+      options.push(m[2]);
+    } else if (!options.length) detail.push(line.trim());
+    else if (/^\s{4,}\S/.test(line) && !/\bto (?:confirm|cancel|choose)\b|\b(?:Enter|Esc)\b/i.test(line)) options[options.length - 1] += ` ${line.trim()}`;   // a long one goes on below
+    else break;
+  }
+  return { question: found.question, detail, options, at };
 }
 
 /** Codex's approval question among the last 30 rows, if one is showing. @param {string[]} lines @returns {{question: string}|null} */
@@ -69,4 +103,4 @@ function detectCodexPrompt(lines) {
   return null;
 }
 
-module.exports = { parseClaudePrompt, detectCodexPrompt, TYPED_OPTION_RE };
+module.exports = { parseClaudePrompt, parseCodexPrompt, detectCodexPrompt, TYPED_OPTION_RE };

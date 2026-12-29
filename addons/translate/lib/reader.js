@@ -16,11 +16,11 @@ const path = require('node:path');
 const { addonConfig, currentSession, stateDir, turns, useProxy } = require('../../../src/addon/sdk.js');
 const { providerOf } = require('./provider.js');
 const { translate } = require('./translate.js');
-const { parseInput } = require('./keys.js');
+const { parseInput } = require('../../../src/addon/sdk.js').ui;
 const { sheet } = require('./screen.js');
-const { S, render, deco, sourceAt, leafAt, wholeWords, widthOf } = require('./markdown.js');
+const { S, render, deco, sourceAt, leafAt, wholeWords, widthOf } = require('../../../src/addon/sdk.js').ui;
 
-/** @typedef {import('./markdown').Row} Row */
+/** @typedef {import('../../../src/addon/ui/markdown').Row} Row */
 /** @typedef {{a: number, b: number, zh: string, busy: boolean, error: string|null, shown: boolean, abort: AbortController}} Note */
 
 /** Where the translation of a text is kept. @param {string} text */
@@ -53,7 +53,7 @@ async function read({ all = false } = {}) {
   const notes = new Map();
   /** @type {Map<number, {text: string, busy: boolean, error: string|null, abort: AbortController}>} the whole reply's */
   const whole = new Map();
-  /** @type {{at: number, cols: number, rows: Row[], leaves: import('./markdown').Leaf[]}|null} */
+  /** @type {{at: number, cols: number, rows: Row[], leaves: import('../../../src/addon/ui/markdown').Leaf[]}|null} */
   let laid = null;
 
   const inner = () => Math.max(20, out.columns || 80) - 2;
@@ -78,7 +78,7 @@ async function read({ all = false } = {}) {
 
   /**
    * A translation's rows, under a bar, indented as its paragraph: of part of one, after a line of what it is of.
-   * @param {import('./markdown').Leaf} leaf @param {[string, Note]} kn
+   * @param {import('../../../src/addon/ui/markdown').Leaf} leaf @param {[string, Note]} kn
    */
   const noteRows = (leaf, [key, n]) => {
     const room = inner() - widthOf(leaf.rest) - 2;

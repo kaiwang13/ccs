@@ -1,12 +1,14 @@
 'use strict';
 // @ts-check
-/** `ccs attach|a [NAME] [--shrink] [--allow-setup] [--full]` */
+/** `ccs attach|a [NAME] [--shrink] [--allow-setup] [--full]`. On a phone it opens the phone view, unless a flag says how a terminal is to attach. */
 const { parseArgs } = require('../args.js');
 const { resolveTarget } = require('../resolve.js');
 const { recordName } = require('../../common/registry.js');
 const { attach, attachPrecheck } = require('../attach.js');
 const { isLive, startAndWait } = require('../lifecycle.js');
 const { blockedHint } = require('../ls.js');
+const { onPhone, phoneArgv } = require('../phone.js');
+const { runAddon } = require('../runaddon.js');
 
 /**
  * Report a failed start in one or two lines naming an M1 command.
@@ -53,12 +55,15 @@ async function run(argv, ctx) {
   const io = { stdin: ctx.stdin, stdout: ctx.out, stderr: ctx.err, env: ctx.env };
   const refused = attachPrecheck(io);
   if (refused) { ctx.err.write(`${refused.message}\n`); return refused.code; }
+  const phone = !Object.keys(flags).length && await onPhone(ctx);
   let rec;
   if (positional.length > 1) { ctx.err.write('ccs: attach takes at most one NAME\n'); return 2; }
   if (positional[0]) {
     rec = await resolveTarget({ registry: ctx.registry, query: positional[0], err: ctx.err });
     if (!rec) return 2;
-  } else {
+    if (phone) return runAddon(phoneArgv(ctx.config, recordName(rec)), ctx);
+  } else if (phone) return runAddon(phoneArgv(ctx.config), ctx);
+  else {
     const all = await ctx.registry.list();
     if (all.length === 0) { ctx.err.write('ccs: no sessions yet · ccs new [NAME]\n'); return 1; }
     if (all.length > 1) return require('../picker.js').runPicker({ paths: ctx.paths, ctx });

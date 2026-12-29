@@ -81,6 +81,10 @@ module.exports = {
   capabilities,
   /** The key that opens what is in Codex's input in an editor (VISUAL, else EDITOR): Ctrl+G, open_external_editor. */
   draftKey: '\x07',
+  mode: null,
+  input: { sign: '›', ruled: false, coloured: true },   // what it suggests there is dim
+  commands: [{ name: 'Continue', say: 'continue' }, { name: 'Change the model', say: '/model', screen: true },
+    { name: 'Compact it', say: '/compact' }, { name: 'New conversation', say: '/new' }],
   resolveBin: (paths, config) => resolveCodexBin(paths, config),
   extraArgsAllow: (config) => config.codex.extraArgsAllow,
   buildLaunch,

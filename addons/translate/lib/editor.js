@@ -6,13 +6,16 @@
  * it comes back in English, once Enter says so (or at once, with addons.translate.confirm false); Esc, or anything going
  * wrong, leaves the draft as it was. A draft with none is opened in the editor the agent would have run, so the agent's
  * key still edits.
+ *
+ * It is drawn on the alternate screen, as any editor is: an agent may hand over the terminal as it stands, and Codex, whose
+ * talk is in the terminal's own scrollback, then draws only its input again.
  */
 const fs = require('node:fs');
 const cp = require('node:child_process');
 const { addonConfig, currentSession, editDraft: openInEditor, useProxy } = require('../../../src/addon/sdk.js');
 const { providerOf } = require('./provider.js');
 const { translate, HAN } = require('./translate.js');
-const { parseInput } = require('./keys.js');
+const { parseInput } = require('../../../src/addon/sdk.js').ui;
 const { draw } = require('./screen.js');
 
 /** Runs the editor the agent would have, as an agent runs one: split on spaces, the file last. @param {string[]} args */
@@ -36,14 +39,16 @@ async function editDraft(args) {
   const confirm = section.confirm !== false && process.stdin.isTTY;
   const out = process.stdout;
   const v = { english: '', busy: true, error: /** @type {string|null} */ (null) };
+  let shown = true;
   const render = () => {
-    if (!out.isTTY) return;
+    if (!out.isTTY || !shown) return;
     const hints = v.error ? 'any key: back, the draft as it was'
       : v.busy ? 'Esc: back, the draft as it was' : 'Enter use the English · Tab again · Esc keep the Chinese';
     out.write(draw({ cols: out.columns || 80, rows: out.rows || 24, title: 'ccs · 中 → EN', status: v.busy ? 'translating…' : '',
       draft: text.replace(/\n+$/, '').split('\n').map((l) => [...l]), cursor: null, english: v.english, error: v.error, hints }));
   };
   if (process.stdin.isTTY) process.stdin.setRawMode(true);
+  if (out.isTTY) out.write('\x1b[?1049h');
   const parse = { inPaste: false };
   /** @type {AbortController|null} */
   let abort = null;
@@ -63,16 +68,21 @@ async function editDraft(args) {
       .then(render);
   };
   const code = await new Promise((resolve) => {
+    let over = false;
     /** @param {number} c */
     const done = (c) => {
+      if (over) return;
+      over = true;
+      shown = false;   // what comes of a translation now is not for the agent's screen
       if (abort) abort.abort();
       abort = null;
       process.stdin.off('data', onData);
       if (process.stdin.isTTY) process.stdin.setRawMode(false);
       process.stdin.pause();
-      out.write('\x1b[?25h\x1b[0m');
+      if (out.isTTY) out.write('\x1b[0m\x1b[?25h\x1b[?1049l');
       resolve(c);
     };
+    for (const sig of ['SIGTERM', 'SIGHUP']) process.on(sig, () => done(1));   // the screen is the agent's again
     /** @param {Buffer} b */
     const onData = (b) => {
       for (const input of parseInput(b.toString('utf8'), parse)) {

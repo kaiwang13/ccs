@@ -19,6 +19,8 @@ const { captureIntentEnv } = require('../../sessiond/env.js');
 const { parseProxyArg } = require('../../common/proxy.js');
 const { validateExtraArgs } = require('../../claude/launcher.js');
 const { queryTermColors } = require('nmux/sdk');
+const { onPhone, phoneArgv } = require('../phone.js');
+const { runAddon } = require('../runaddon.js');
 const { attach, attachPrecheck } = require('../attach.js');
 const { startAndWait } = require('../lifecycle.js');
 const { reportStartFailure } = require('./attach.js');
@@ -127,6 +129,7 @@ async function run(argv, ctx) {
     ctx.out.write(`ccs: started '${finalName}' (${rec.id}) in ${tildify(cwd)} · ccs a ${finalName}\n`);
     return 0;
   }
+  if (await onPhone(ctx)) return runAddon(phoneArgv(ctx.config, finalName), ctx);
   return attach({ paths: ctx.paths, id: rec.id, name: finalName, agent: rec.intent.agent, flags: { shrink: false, allowSetup: !!flags['--allow-setup'] || !trusted }, io });
 }
 

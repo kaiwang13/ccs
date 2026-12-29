@@ -91,3 +91,8 @@ ask for, and the session's screen and your scrollback stay the agent's own. The 
 of the screen: a tool's output is not in it. The English the pad and Ctrl+G show is shown as it will go into the input, its
 Markdown not rendered. The pad and the reader need ccs's nmux binary (`ccs doctor` says if a session would attach without
 it).
+
+## For programs
+
+`ccs translate --batch` reads lines of `{"n": 1, "text": "…", "to": "zh"}` and answers each with `{"n": 1, "text": "…"}` or `{"n": 1, "error": "…"}`
+as soon as it is done, four at a time. [`ccs phone`](phone.md) translates with it.

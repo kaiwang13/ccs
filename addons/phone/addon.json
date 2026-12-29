@@ -1,0 +1,6 @@
+{
+  "name": "phone",
+  "api": 1,
+  "main": "main.js",
+  "commands": { "phone": "your sessions on a phone: who needs you, conversations to read, answers and messages by touch" }
+}
