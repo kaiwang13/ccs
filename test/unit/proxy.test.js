@@ -25,11 +25,11 @@ function tmp(t) {
 const cfg = (over) => ({ ...DEFAULTS, proxy: { ...DEFAULTS.proxy, ...over } });
 
 test('parseProxyArg: URLs (trailing slash dropped), none, the inherit word; anything else is refused', () => {
-  assert.equal(P.parseProxyArg('http://172.25.101.2:2717/'), 'http://172.25.101.2:2717');
+  assert.equal(P.parseProxyArg('http://192.0.2.1:2717/'), 'http://192.0.2.1:2717');
   assert.equal(P.parseProxyArg('socks5h://h:1080'), 'socks5h://h:1080');
   assert.equal(P.parseProxyArg('none'), 'none');
   assert.equal(P.parseProxyArg('shell', 'shell'), null);
-  for (const bad of ['172.25.101.2:2717', 'ftp://h:1', 'http://u:p@h:1', 'http://h:1/x', 'shell']) {
+  for (const bad of ['192.0.2.1:2717', 'ftp://h:1', 'http://u:p@h:1', 'http://h:1/x', 'shell']) {
     assert.throws(() => P.parseProxyArg(bad), /must look like/, bad);
   }
 });
@@ -65,11 +65,11 @@ test('claude and codex launches both use the resolved proxy', (t) => {
   const paths = resolvePaths({ HOME: tmp(t), CCS_RUNTIME_DIR: '/tmp/ccsp-rt', CCS_STATE_DIR: '/tmp/ccsp-st' });
   const intent = { ccsId: 'aaaaaaaa', nameAtCreate: 'n', pendingName: null, pendingNameGen: 0, initialSessionId: '0c1e0000-0000-0000-0000-000000000001', cwd: '/w', claudeArgs: [], env: { https_proxy: 'http://shell:1' } };
   const bin = { path: '/b', version: '2.1.267', tested: true };
-  const c = cfg({ session: 'http://172.25.101.2:2717' });
-  assert.equal(buildLaunch({ intent, state: null, paths, config: c, claudeSettings: null, transcriptExists: false, bin }).env.https_proxy, 'http://172.25.101.2:2717');
+  const c = cfg({ session: 'http://192.0.2.1:2717' });
+  assert.equal(buildLaunch({ intent, state: null, paths, config: c, claudeSettings: null, transcriptExists: false, bin }).env.https_proxy, 'http://192.0.2.1:2717');
   assert.equal(buildLaunch({ intent: { ...intent, proxy: 'none' }, state: null, paths, config: c, claudeSettings: null, transcriptExists: false, bin }).env.https_proxy, undefined);
   const x = codex.buildLaunch({ intent, state: null, paths, config: c, bin: { path: '/c', version: '0.155.0', tested: true } });
-  assert.equal(x.env.HTTP_PROXY, 'http://172.25.101.2:2717');
+  assert.equal(x.env.HTTP_PROXY, 'http://192.0.2.1:2717');
 });
 
 test('config: proxy leaves are validated; setConfigValue edits one leaf and keeps the rest', (t) => {
@@ -83,11 +83,11 @@ test('config: proxy leaves are validated; setConfigValue edits one leaf and keep
   assert.deepEqual(bad.proxy, DEFAULTS.proxy);
 
   fs.writeFileSync(f, JSON.stringify({ schema: 'ccs.config/1', claude: { binary: '/x/claude' } }));
-  setConfigValue(f, 'proxy.session', 'http://172.25.101.2:2717');
-  setConfigValue(f, 'proxy.feishu', 'http://172.25.101.2:2718');
+  setConfigValue(f, 'proxy.session', 'http://192.0.2.1:2717');
+  setConfigValue(f, 'proxy.feishu', 'http://192.0.2.1:2718');
   const c = loadConfig(f, (k) => assert.fail(`invalid ${k}`));
   assert.equal(c.claude.binary, '/x/claude');
-  assert.deepEqual(c.proxy, { session: 'http://172.25.101.2:2717', feishu: 'http://172.25.101.2:2718', noProxy: null });
+  assert.deepEqual(c.proxy, { session: 'http://192.0.2.1:2717', feishu: 'http://192.0.2.1:2718', noProxy: null });
   setConfigValue(f, 'proxy.session', undefined);
   setConfigValue(f, 'proxy.feishu', undefined);
   assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')), { schema: 'ccs.config/1', claude: { binary: '/x/claude' } });
@@ -113,14 +113,14 @@ test('Feishu: its own saved proxy wins over ccs proxy.feishu; none connects dire
 
 test('ccs proxy: default, feishu, no-proxy, a session\'s own, and the listing', { timeout: 60000 }, async (t) => {
   const ctx = makeCcsEnv(t);
-  let r = await runCcs(ctx, ['proxy', 'default', 'http://172.25.101.2:2717']);
+  let r = await runCcs(ctx, ['proxy', 'default', 'http://192.0.2.1:2717']);
   assert.equal(r.code, 0, r.stderr);
-  r = await runCcs(ctx, ['proxy', 'feishu', 'http://172.25.101.2:2718']);
+  r = await runCcs(ctx, ['proxy', 'feishu', 'http://192.0.2.1:2718']);
   assert.equal(r.code, 0, r.stderr);
   r = await runCcs(ctx, ['proxy', 'no-proxy', 'localhost,127.0.0.1,.internal']);
   assert.equal(r.code, 0, r.stderr);
   const saved = JSON.parse(fs.readFileSync(ctx.configFile, 'utf8'));
-  assert.deepEqual(saved.proxy, { session: 'http://172.25.101.2:2717', feishu: 'http://172.25.101.2:2718', noProxy: 'localhost,127.0.0.1,.internal' });
+  assert.deepEqual(saved.proxy, { session: 'http://192.0.2.1:2717', feishu: 'http://192.0.2.1:2718', noProxy: 'localhost,127.0.0.1,.internal' });
   assert.deepEqual(saved.start, { staggerMs: 200, readyTimeoutMs: 10000 }, 'other keys are kept');
 
   r = await runCcs(ctx, ['proxy', 'feishu', 'socks5h://h:1']);
@@ -136,10 +136,10 @@ test('ccs proxy: default, feishu, no-proxy, a session\'s own, and the listing', 
   assert.equal(r.code, 0, r.stderr);
   r = await runCcs(ctx, ['proxy']);
   assert.equal(r.code, 0, r.stderr);
-  assert.match(r.stdout, /sessions: http:\/\/172\.25\.101\.2:2717/);
-  assert.match(r.stdout, /feishu: +http:\/\/172\.25\.101\.2:2718/);
+  assert.match(r.stdout, /sessions: http:\/\/192\.0\.2\.1:2717/);
+  assert.match(r.stdout, /feishu: +http:\/\/192\.0\.2\.1:2718/);
   assert.match(r.stdout, /p1 +none \(own\)/);
-  assert.match(r.stdout, /p2 +http:\/\/172\.25\.101\.2:2717 \(default\)/);
+  assert.match(r.stdout, /p2 +http:\/\/192\.0\.2\.1:2717 \(default\)/);
 
   r = await runCcs(ctx, ['proxy', 'session', 'p1', 'default']);
   assert.equal(r.code, 0, r.stderr);
@@ -147,14 +147,14 @@ test('ccs proxy: default, feishu, no-proxy, a session\'s own, and the listing', 
   r = await runCcs(ctx, ['proxy', 'session', 'p2', 'http://other:3128']);
   assert.equal(r.code, 0, r.stderr);
   r = await runCcs(ctx, ['proxy']);
-  assert.match(r.stdout, /p1 +http:\/\/172\.25\.101\.2:2717 \(default\)/);
+  assert.match(r.stdout, /p1 +http:\/\/192\.0\.2\.1:2717 \(default\)/);
   assert.match(r.stdout, /p2 +http:\/\/other:3128 \(own\)/);
 });
 
 test('ccs proxy feishu replaces a proxy saved by ccs feishu setup --proxy', { timeout: 30000 }, async (t) => {
   const ctx = makeCcsEnv(t);
   saveFeishuConfig(ctx.paths, { appId: 'cli_x', tenant: 'feishu', proxy: 'http://old:1' });
-  const r = await runCcs(ctx, ['proxy', 'feishu', 'http://172.25.101.2:2718']);
+  const r = await runCcs(ctx, ['proxy', 'feishu', 'http://192.0.2.1:2718']);
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(feishuPaths(ctx.paths).config, 'utf8')), { schema: 'ccs.feishu-config/1', appId: 'cli_x', tenant: 'feishu' });
 });

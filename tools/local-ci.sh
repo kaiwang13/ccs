@@ -9,12 +9,13 @@
 # A commit whose files have passed is not tested again, as when a branch is merged into main or tagged: which have is kept in the
 # repository's own directory (ccs-ci-passed), by their tree. CCS_CI_AGAIN=1 tests it all the same.
 #
-# CCS_CI_PROXY (default http://172.25.101.2:2717, 'none' for no proxy) is used by act and inside the container.
+# CCS_CI_PROXY is a proxy for act and inside the container, or 'none'. Where it is not set, git's own configuration has it, which stays
+# on this machine (git config ccs.ciProxy http://proxy.example.com:8080); without that there is none.
 # CCS_CI_IMAGE overrides the runner image. Logs: $TMPDIR/ccs-local-ci-*.log.
 set -euo pipefail
 
 REPO=$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)
-PROXY=${CCS_CI_PROXY:-http://172.25.101.2:2717}
+PROXY=${CCS_CI_PROXY:-$(git -C "$REPO" config ccs.ciProxy || echo none)}
 IMAGE=${CCS_CI_IMAGE:-catthehacker/ubuntu:act-24.04}
 
 if [ "${1:-}" = install-hook ]; then

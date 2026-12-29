@@ -537,10 +537,10 @@ instead, use `ccs proxy` (it edits the `proxy` section of `config.json`):
 
 ```bash
 ccs proxy                                        # what every session and Feishu use
-ccs proxy default http://172.25.101.2:2717       # every session without its own proxy
+ccs proxy default http://proxy.example.com:8080       # every session without its own proxy
 ccs proxy session NAME none                      # one session: a URL, none, or default (follow the default)
 ccs new NAME --proxy http://HOST:PORT            # the same, at creation
-ccs proxy feishu http://172.25.101.2:2718        # the Feishu connector (http(s) only)
+ccs proxy feishu http://proxy.example.com:8081        # the Feishu connector (http(s) only)
 ccs proxy no-proxy localhost,127.0.0.1,.corp     # hosts proxied sessions reach directly (reset: shell's/localhost)
 ccs proxy check                                  # CONNECT through the configured proxies; is local DNS needed?
 ```
