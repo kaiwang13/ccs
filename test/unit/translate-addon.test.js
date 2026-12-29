@@ -9,7 +9,7 @@ const { parseInput, Draft } = require('../../src/addon/ui/keys.js');
 const { charWidth, wrap } = require('../../src/addon/ui/width.js');
 const { draw, sheet } = require('../../addons/translate/lib/screen.js');
 const { S, render, sourceAt, leafAt, wholeWords } = require('../../src/addon/ui/markdown.js');
-const { into, messages, answerOf, translate } = require('../../addons/translate/lib/translate.js');
+const { into, messages, answerOf, between, translate } = require('../../addons/translate/lib/translate.js');
 const { providerOf, complete } = require('../../addons/translate/lib/provider.js');
 const { startFakeOpenAI } = require('../helpers/fakeopenai.js');
 
@@ -120,10 +120,17 @@ test('the prompts ask for English to the agent and Chinese back, keeping code, w
   assert.match(sys.content, /Keep exactly as they are: code/);
   assert.match(sys.content, /分页 → pagination/);
   assert.doesNotMatch(sys.content, /缓存/);
-  const [back, user] = messages('The Pagination is done.', 'zh', { 分页: 'pagination' });
+  const all = messages('The Pagination is done.', 'zh', { 分页: 'pagination' });
+  const [back, user] = [all[0], all[all.length - 1]];
   assert.match(back.content, /into Simplified Chinese/);
   assert.match(back.content, /pagination → 分页/);
-  assert.equal(user.content, 'The Pagination is done.');
+  assert.equal(user.content, 'Translate into Simplified Chinese:\n<text>\nThe Pagination is done.\n</text>');
+  // examples of requests and questions that are translated, not answered, each as the answer is to be
+  for (const to of /** @type {const} */ (['en', 'zh'])) {
+    const turns = messages('x', to).slice(1, -1);
+    assert.deepEqual(turns.map((m) => m.role), ['user', 'assistant', 'user', 'assistant', 'user', 'assistant']);
+    for (const m of turns) assert.match(m.content, m.role === 'user' ? /^Translate into [^]*<text>\n[^]+\n<\/text>$/ : /^<translation>\n[^]+\n<\/translation>$/);
+  }
 });
 
 test('a provider needs a URL and a model, and a key file only its owner can read, or else a variable', (t) => {
@@ -137,7 +144,7 @@ test('a provider needs a URL and a model, and a key file only its owner can read
   assert.throws(() => providerOf({ provider: { baseUrl: 'https://x/v1', model: 'm', apiKeyFile: key } }), /chmod 600/);
   fs.chmodSync(key, 0o600);
   assert.deepEqual(providerOf({ provider: { baseUrl: 'https://x/v1/', model: 'm', apiKeyFile: key } }, {}),
-    { baseUrl: 'https://x/v1', model: 'm', key: 'from-file', timeoutMs: 60000, temperature: 0.2, body: {}, headers: {} });
+    { baseUrl: 'https://x/v1', model: 'm', key: 'from-file', timeoutMs: 60000, temperature: 0.2, body: {}, headers: {}, force: false });
   assert.equal(providerOf({ provider: { baseUrl: 'https://x/v1', model: 'm', apiKeyEnv: 'K' } }, { K: 'v' }).key, 'v');
   assert.equal(providerOf({ provider: { baseUrl: 'https://x/v1', model: 'm' } }, { CCS_TRANSLATE_API_KEY: 'd' }).key, 'd');
   assert.equal(providerOf({ provider: { baseUrl: 'http://127.0.0.1/v1', model: 'm' } }, {}).key, null);
@@ -160,6 +167,40 @@ test('the answer is what a model writes after the blank space and reasoning it m
   assert.equal(await of(['<thi']), '<thi', 'a text that only looked like a tag');
   assert.equal(await of(['<think>never closed']), '', 'reasoning cut off is no answer');
   assert.equal(await of(['<think>kept</think> too'], false), '<think>kept</think> too', 'a text with tags of its own keeps them');
+});
+
+test('the translation is what is between its tags, however they are cut, and all of the answer where a model writes none', async () => {
+  const of = async (/** @type {string} */ answer, /** @type {number} */ size) => {
+    const out = [];
+    for await (const p of between((async function* () { for (let i = 0; i < answer.length; i += size) yield answer.slice(i, i + size); })())) out.push(p);
+    assert.ok(out.every(Boolean), 'no empty piece');
+    return out.join('').trim();
+  };
+  for (const size of [1, 2, 3, 7, 13, 500]) {
+    assert.equal(await of('<translation>\n继续\n</translation>', size), '继续');
+    assert.equal(await of('<translation>\n继续', size), '继续', 'a server that stops at the last tag leaves it out');
+    assert.equal(await of('继续', size), '继续');
+    assert.equal(await of('<translation>\na <b> and </text>, </trans\n\nend\n</translation>\n', size), 'a <b> and </text>, </trans\n\nend');
+    assert.equal(await of('it says <translation> here', size), 'it says <translation> here');
+    assert.equal(await of('ends with <', size), 'ends with <');
+    assert.equal(await of('<translation>\n</translation>', size), '');
+    assert.equal(await of('', size), '');
+  }
+});
+
+test('a server that takes it is told how the answer begins, and others are not', async (t) => {
+  const api = await startFakeOpenAI({ reply: (text) => `<translation>\nEN(${text})`, piece: 3 });
+  t.after(() => api.close());
+  const p = providerOf({ provider: { baseUrl: api.baseUrl, model: 'm', force: true, body: { reasoning_effort: 'none' } } }, {});
+  const shown = [];
+  assert.equal(await translate(p, '继续', 'en', { onText: (s) => shown.push(s) }), 'EN(继续)');
+  assert.equal(shown.join(''), 'EN(继续)');
+  const [{ body }] = api.requests;
+  assert.match('<translation>\nanything\nat all', new RegExp(`^(?:${body.structured_outputs.regex})$`));
+  assert.doesNotMatch('Sure, here it is', new RegExp(`^(?:${body.structured_outputs.regex})$`));
+  assert.deepEqual([body.stop, body.reasoning_effort], [['</translation>'], 'none']);
+  await translate({ ...p, force: false }, '继续', 'en');
+  assert.equal('structured_outputs' in api.requests[1].body || 'stop' in api.requests[1].body, false);
 });
 
 test('any OpenAI-compatible server: reasoning beside the answer or in it, a model with its own temperature, and what one server alone takes', async (t) => {

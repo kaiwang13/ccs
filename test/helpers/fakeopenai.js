@@ -14,7 +14,7 @@ const http = require('node:http');
  *          fail?: {status: number, message: string}|null, delayMs?: number, reasoning?: string, ownTemperature?: boolean}} [o]
  */
 async function startFakeOpenAI(o = {}) {
-  /** @type {{auth: string|undefined, headers: import('node:http').IncomingHttpHeaders, body: any}[]} */
+  /** @type {{auth: string|undefined, headers: import('node:http').IncomingHttpHeaders, body: any, text: string}[]} */
   const requests = [];
   const state = { reply: o.reply || ((t) => `EN<${t}>`), stream: o.stream !== false, piece: o.piece || 4, fail: o.fail || null, delayMs: o.delayMs || 0,
     reasoning: o.reasoning || '', ownTemperature: !!o.ownTemperature };
@@ -23,7 +23,9 @@ async function startFakeOpenAI(o = {}) {
     req.on('data', (c) => { raw += c; });
     req.on('end', async () => {
       const body = JSON.parse(raw || '{}');
-      requests.push({ auth: req.headers.authorization, headers: req.headers, body });
+      const said = String(((body.messages || []).at(-1) || {}).content || '');
+      const m = /<text>\n([^]*)\n<\/text>$/.exec(said);      // what is to be translated is between these
+      requests.push({ auth: req.headers.authorization, headers: req.headers, body, text: m ? m[1] : said });
       if (req.url !== '/v1/chat/completions') { res.writeHead(404).end('{"error":{"message":"no such path"}}'); return; }
       if (state.fail) { res.writeHead(state.fail.status, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: state.fail.message } })); return; }
       if (state.ownTemperature && body.temperature !== undefined) {
@@ -32,7 +34,7 @@ async function startFakeOpenAI(o = {}) {
         return;
       }
       const msgs = body.messages || [];
-      const text = state.reply(msgs[msgs.length - 1].content, msgs[0].content);
+      const text = state.reply(m ? m[1] : said, msgs[0].content);
       if (!state.stream || !body.stream) {
         res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: text } }] }));
         return;

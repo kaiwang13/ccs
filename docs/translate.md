@@ -28,6 +28,7 @@ Also in the section, each optional:
 | `provider.temperature` | 0.2 | null sends none |
 | `provider.body` | `{}` | fields added to each request, for what one server alone takes |
 | `provider.headers` | `{}` | headers added to each request, such as Azure's `api-key` |
+| `provider.force` | false | true: the server, a vLLM, is told how the answer begins, for a model that would answer the text (below) |
 | `proxy` | the environment's | a URL, or `none`; http(s) proxies only |
 | `direct` | `{ "M-g": "draft", "M-e": "compose", "M-r": "read", "M-a": "whole" }` | keys that act at once: `M-g` is Alt+G |
 | `keys` | none | keys after the leader, as `{ "e": "compose" }` |
@@ -40,6 +41,16 @@ model that reasons first, as DeepSeek-R1 and Qwen3 do, has its reasoning left ou
 answer or in it as `<think>…</think>`, and so are the blank lines such a model begins with; one that takes no temperature
 but its own is asked again without one. Reasoning makes a translation slower and no better, and a server may let you turn
 it off: for Qwen3 on vLLM, `"body": { "chat_template_kwargs": { "enable_thinking": false } }`.
+
+Most of what is translated is said to an agent: a request, a question, a word or two. A model may take it as said to it, and answer in
+place of translating. ccs marks what is to be translated, shows the model examples of requests that are translated, and asks for the
+translation between tags. A smaller model may still answer now and then, more so with its reasoning off; on a vLLM server
+`"force": true` leaves it no other way to begin than with the translation. For Qwen4 there:
+
+```json
+"provider": { "baseUrl": "http://10.0.0.3:18201/v1", "model": "qwen4-35b-a3b", "apiKeyFile": "~/.config/ccs/translate.key",
+  "force": true, "body": { "reasoning_effort": "none" } }
+```
 
 Alt+G, Alt+E, Alt+R and Alt+A are ccs's while you are attached: the agent never sees them, and the bar at the foot of the
 terminal has a button for each, to click after Alt+M. On a Mac, Alt is Option: Option+G, Option+R and Option+A work as they are. The terminal sends them as

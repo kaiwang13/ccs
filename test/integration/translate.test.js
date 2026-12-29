@@ -151,7 +151,7 @@ test('the reader shows the agent\'s replies as Markdown, with the Chinese of wha
     { type: 'assistant', uuid: 'a2', message: { content: [{ type: 'tool_use', id: 't', name: 'Bash', input: { command: 'ls' } }, { type: 'text', text: second }] } },
   ];
   fs.writeFileSync(path.join(dir, `${id[1]}.jsonl`), `${records.map((r) => JSON.stringify(r)).join('\n')}\n`);
-  const asked = () => api.requests.map((r) => r.body.messages[r.body.messages.length - 1].content);
+  const asked = () => api.requests.map((r) => r.text);
 
   term.write('\x1br');
   await term.waitText(/reply 2 of 2 *\n─+\n Second answer, code kept\. *\n *\n • item one *\n • item two/, 10000);

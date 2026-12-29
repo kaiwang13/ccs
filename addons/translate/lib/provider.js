@@ -14,14 +14,15 @@
  * answer (`reasoning`, `reasoning_content`), is not the answer; a server that will not stream answers whole; a model that
  * takes no temperature but its own, as reasoning models do, is asked again without one (and `"temperature": null` never
  * sends one); `body` is merged into each request, for what one server alone takes, such as
- * `{ "chat_template_kwargs": { "enable_thinking": false } }`, and `headers` into its headers, such as Azure's `api-key`.
+ * `{ "chat_template_kwargs": { "enable_thinking": false } }`, and `headers` into its headers, such as Azure's `api-key`. With `force`
+ * the server, a vLLM, is told how the answer begins (`structured_outputs`), for a model that would answer the text instead.
  */
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
 /** @typedef {{baseUrl: string, model: string, key: string|null, timeoutMs: number, temperature: number|null,
- *            body: Record<string, unknown>, headers: Record<string, string>}} Provider */
+ *            body: Record<string, unknown>, headers: Record<string, string>, force: boolean}} Provider */
 
 class ProviderError extends Error {}
 
@@ -55,7 +56,7 @@ function providerOf(section, env = process.env) {
     throw new ProviderError('addons.translate.provider.headers must be an object of header names and texts');
   }
   const baseUrl = url.pathname === '/' && !url.search ? `${url.origin}/v1` : p.baseUrl.replace(/\/+$/, '');
-  return { baseUrl, model: p.model, key, timeoutMs, temperature, body: p.body || {}, headers: p.headers || {} };
+  return { baseUrl, model: p.model, key, timeoutMs, temperature, body: p.body || {}, headers: p.headers || {}, force: p.force === true };
 }
 
 /** What a failed answer says about itself, briefly. @param {Response} res */
@@ -70,16 +71,16 @@ async function failure(res) {
 /**
  * One request, its failure to be reached said as where and why.
  * @param {Provider} p @param {{role: string, content: string}[]} messages @param {number|null} temperature
- * @param {AbortSignal|undefined} signal
+ * @param {AbortSignal|undefined} signal @param {Record<string, unknown>} fields more of the request
  */
-async function post(p, messages, temperature, signal) {
+async function post(p, messages, temperature, signal, fields) {
   const url = `${p.baseUrl}/chat/completions`;
   const timeout = AbortSignal.timeout(p.timeoutMs);
   try {
     return await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'text/event-stream', ...(p.key ? { authorization: `Bearer ${p.key}` } : {}), ...p.headers },
-      body: JSON.stringify({ model: p.model, messages, ...(temperature === null ? {} : { temperature }), stream: true, ...p.body }),
+      body: JSON.stringify({ model: p.model, messages, ...(temperature === null ? {} : { temperature }), stream: true, ...fields, ...p.body }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
   } catch (e) {
@@ -92,16 +93,16 @@ async function post(p, messages, temperature, signal) {
 
 /**
  * The model's answer to these messages, piece by piece as it comes.
- * @param {Provider} p @param {{role: string, content: string}[]} messages @param {{signal?: AbortSignal}} [o]
+ * @param {Provider} p @param {{role: string, content: string}[]} messages @param {{signal?: AbortSignal, fields?: Record<string, unknown>}} [o]
  * @returns {AsyncGenerator<string>}
  */
-async function* complete(p, messages, { signal } = {}) {
-  let res = await post(p, messages, p.temperature, signal);
+async function* complete(p, messages, { signal, fields = {} } = {}) {
+  let res = await post(p, messages, p.temperature, signal, fields);
   if (res.status === 400 && p.temperature !== null) {
     const refused = await failure(res);
     // a model that takes no temperature but its own
     if (!/temperature/i.test(refused.message)) throw refused;
-    res = await post(p, messages, null, signal);
+    res = await post(p, messages, null, signal, fields);
   }
   if (!res.ok || !res.body) throw await failure(res);
   if (!/event-stream/.test(res.headers.get('content-type') || '')) {
