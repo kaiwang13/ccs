@@ -314,6 +314,16 @@ test('what was changed in a file is all its changes, the last first, with the nu
     [' ⋯ line 9', '     - x', '   9 + y', ' ⋯ line 3', '   3   one', '     - two', '   4 + TWO', '   5   three']);
   assert.equal(F.short(path.join(os.homedir(), 'a/b'), null), '~/a/b');
   assert.equal(F.short('/x/src/a.js', '/x'), 'src/a.js');
+  // the project reached by a link, by the agent or by who named the file, as everything under /tmp is on macOS
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ccsf-')));
+  fs.mkdirSync(path.join(dir, 'real/src'), { recursive: true });
+  fs.symlinkSync(path.join(dir, 'real'), path.join(dir, 'link'));
+  for (const [from, to] of [['link', 'real'], ['real', 'link']]) {
+    assert.equal(F.short(path.join(dir, from, 'src/a.js'), path.join(dir, to)), 'src/a.js');
+    assert.equal(F.short(path.join(dir, from), path.join(dir, to)), '.');
+  }
+  assert.equal(F.short(path.join(dir, 'realer/a.js'), path.join(dir, 'link')), path.join(dir, 'realer/a.js'));
+  fs.rmSync(dir, { recursive: true });
 });
 
 test('the page has the terminal\'s own background, light or dark, and everything on it can be read', () => {

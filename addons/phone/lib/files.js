@@ -23,9 +23,29 @@ const MARKDOWN = /\.(?:md|markdown|mdx)$/i;
 /** Home, by its name and by where it really is. @type {string[]} */
 let homes = [];
 
+/** Where files are whose directory is reached by a link, as /tmp is one on macOS. @type {Map<string, string>} */
+const placed = new Map();
+
+/** @param {string} file @returns {string} `file` in its directory's own place, and a directory in its own. */
+function inPlace(file) {
+  let at = placed.get(file);
+  if (at === undefined) {
+    if (placed.size > 2000) placed.clear();
+    at = file;
+    try { at = path.join(fs.realpathSync(path.dirname(file)), path.basename(file)); if (fs.statSync(at).isDirectory()) at = fs.realpathSync(at); } catch { /* it is gone: its name is what there is */ }
+    placed.set(file, at);
+  }
+  return at;
+}
+
 /** What a path is to a person: from the project, or from home. @param {string} file @param {string|null} cwd */
 function short(file, cwd) {
-  if (cwd && (file === cwd || file.startsWith(`${cwd}/`))) return path.relative(cwd, file) || '.';
+  if (cwd) {
+    // an agent says where it is by the directory's own place, and names files as it was told of them, or the other way round
+    for (const [f, dir] of [[file, cwd], ...(path.isAbsolute(file) && !file.startsWith(`${cwd}/`) ? [[inPlace(file), inPlace(cwd)]] : [])]) {
+      if (f === dir || f.startsWith(`${dir}/`)) return path.relative(dir, f) || '.';
+    }
+  }
   if (!homes.length) { const home = os.homedir(); homes = [home]; try { homes.push(fs.realpathSync(home)); } catch { /* there is none */ } }
   const home = homes.find((h) => file === h || file.startsWith(`${h}/`));
   return home ? `~${file.slice(home.length)}` : file;

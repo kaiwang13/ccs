@@ -53,7 +53,7 @@ test('the terminal attached to a session that goes on under another release has 
   await waitFor(async () => (await status(ctx, id)).clients.length === 1, 10000, 'the terminal to be back');
   const typed = 'typed while one client gives way to another';
   for (const c of typed) { term.write(c); await new Promise((res) => setTimeout(res, 25)); }
-  await waitFor(async () => { const c = (await status(ctx, id)).clients; return c.length === 1 && c[0].release.startsWith(path.join(ctx.root, 'next')); }, 15000, 'the client of the next release');
+  await waitFor(async () => { const c = (await status(ctx, id)).clients; return c.length === 1 && c[0].release.startsWith(fs.realpathSync(path.join(ctx.root, 'next'))); }, 15000, 'the client of the next release');
   term.write('\r');
   await term.waitText(new RegExp(`RECEIVED: ${typed}$`, 'm'), 10000);
   assert.equal((await status(ctx, id)).claude.pid, agent);
@@ -90,7 +90,7 @@ test('a client that gives way while its session is still growing to its terminal
   const next = release(path.join(ctx.root, 'next'), (s) => s.replace("const STILL = 'still running'", "const STILL = 'running on'"));
   const { id, term } = await attached(t, ctx, 120);
   assert.equal((await runCcs(ctx, ['reload', 'one'], { ccs: next })).code, 0);
-  await waitFor(async () => { const c = (await status(ctx, id)).clients; return c.length === 1 && c[0].release.startsWith(path.join(ctx.root, 'next')); }, 20000, 'the client of the next release');
+  await waitFor(async () => { const c = (await status(ctx, id)).clients; return c.length === 1 && c[0].release.startsWith(fs.realpathSync(path.join(ctx.root, 'next'))); }, 20000, 'the client of the next release');
   await waitFor(async () => (await status(ctx, id)).pty.cols === 120, 15000, 'the session to be as wide as its terminal');
   term.write('second\r');
   await term.waitText(/RECEIVED: second/, 15000);
