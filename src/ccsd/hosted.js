@@ -38,6 +38,8 @@ class HostedSession {
     this.writing = null;
     /** something changed during that write */
     this.writeAgain = false;
+    /** @type {{at: string, lastExit: any}|null} the session has said that it stopped */
+    this.ended = null;
     this.client = new SessionClient({ sockPath, label: 'ccsd', subscribe: { controller: true } });
     this.client.on('subscribed', (snapshot) => this._arrived(snapshot));
     this.client.on('event', (e) => this._event(e));
@@ -81,7 +83,7 @@ class HostedSession {
       case 'stopping': c.onStopping(); break;
       case 'record': {
         const changed = !c.record || c.record.lifecycle !== e.doc.lifecycle;
-        c.record = e.doc;
+        c.record = this.ended ? this._last(e.doc) : e.doc;
         this.saveState(changed);
         break;
       }
@@ -101,14 +103,18 @@ class HostedSession {
   /** The last word, which the session waits for: once it has gone, the record must say so. @param {{lastExit: any}} e */
   _stopped({ lastExit }) {
     const c = this.controller;
-    if (c.record) {
-      // a terminal it still had leaves with it
-      const left = (c.record.clients || []).length ? { clients: [], lastDetachedAt: new Date().toISOString() } : {};
-      c.record = { ...c.record, ...left, lifecycle: 'STOPPED', restarts: { ...c.record.restarts, lastExit } };
-    }
+    this.ended = { at: new Date().toISOString(), lastExit };
+    if (c.record) c.record = this._last(c.record);
     this.flush().finally(() => {
       this.client.recorded().catch(() => {}).finally(() => { this.dispose(); this.onStopped(); });
     });
+  }
+
+  /** A record as it is once the session has gone, whichever comes last, that or the word of it: a terminal it still had left with it. @param {any} record */
+  _last(record) {
+    const { at, lastExit } = /** @type {{at: string, lastExit: any}} */ (this.ended);
+    const left = (record.clients || []).length ? { clients: [], lastDetachedAt: at } : {};
+    return { ...record, ...left, lifecycle: 'STOPPED', restarts: { ...record.restarts, lastExit } };
   }
 
   // ---- what a controller asks ---------------------------------------------------------------------------------------

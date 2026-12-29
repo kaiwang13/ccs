@@ -43,6 +43,27 @@ test('changes faster than the debounce still get written, at most that much late
   assert.ok(writes.length >= 2, `${writes.length} writes in 5 s`);
 });
 
+test('a session that stops with a terminal on it has been left then, and a record that comes after the word of it does not undo that', async () => {
+  for (const late of [false, true]) {
+    const { h, writes, holdWrites, release } = hosted();
+    h.client.recorded = async () => ({});
+    const doc = (/** @type {string} */ lifecycle) => ({ lifecycle, clients: [{ id: 'c1' }], lastDetachedAt: null, restarts: { attributed: 0, lastExit: null } });
+    h._event({ event: 'record', doc: doc('RUNNING') });
+    await settled();
+    holdWrites();
+    h._event({ event: 'record', doc: doc('STOPPING') });
+    await settled();
+    const lastExit = { code: 0, signal: null, at: '2026-12-29T10:00:00.000Z', cause: 'stopped' };
+    h._event({ event: 'stopped', lastExit });
+    if (late) h._event({ event: 'record', doc: doc('STOPPED') });
+    release();
+    for (let i = 0; i < 20; i++) await settled();
+    const last = writes[writes.length - 1];
+    assert.deepEqual([last.lifecycle, last.clients, last.restarts.lastExit], ['STOPPED', [], lastExit], `late: ${late}`);
+    assert.ok(Date.parse(last.lastDetachedAt) > 0, `late: ${late}`);
+  }
+});
+
 test('a write under way is followed by the newest state, not by every state since', async () => {
   const { h, c, writes, holdWrites, release } = hosted();
   c.record = { n: 1 };
