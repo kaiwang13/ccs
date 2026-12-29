@@ -3,18 +3,17 @@
 #
 # From a prebuilt release package (nothing is compiled; the package carries its own Node):
 #
-#   curl -fsSL https://raw.githubusercontent.com/kaiwang13/ccs/main/install.sh | sh             # latest release
-#   curl -fsSL https://raw.githubusercontent.com/kaiwang13/ccs/main/install.sh | sh -s update   # update to it
+#   curl -fsSL https://raw.githubusercontent.com/kaiwang13/ccs/main/install.sh | sh   # the latest release, or an update to it
+#   ccs update                                                                        # the same, from v0.7.0 on
 #   sh ccs-<version>-<os>-<arch>/install.sh            # from an unpacked package, offline
 #   CCS_PACKAGE=./ccs-linux-x64.tar.gz sh install.sh   # from a downloaded package file (or URL)
 #
 # From source (builds the native addons and nmux; needs git, Node 24, npm, make, a C compiler, and cargo for nmux):
 #
-#   git clone git@github.com:kaiwang13/ccs.git ~/src/ccs
+#   git clone https://github.com/kaiwang13/ccs.git ~/src/ccs
 #   cd ~/src/ccs
 #   CCS_REPO="$PWD" sh install.sh
-#   CCS_REPO="$PWD" sh install.sh update
-#   CCS_REPO="$PWD" sh install.sh update --hot   # running sessions go on, their agents undisturbed
+#   git pull && ccs update                             # what the clone has now
 #
 #   sh install.sh uninstall
 #
@@ -26,9 +25,9 @@
 #   ~/.local/share/ccs/current -> releases/…   what the wrapper runs
 #   ~/.local/bin/ccs                           the wrapper on your PATH
 #
-# Your sessions live in ~/.local/state/ccs and are NEVER touched by install or update: an update stops
-# the running ones, swaps the symlink, and starts exactly those again, resuming each conversation. With --hot it
-# stops none: it swaps the symlink and has each go on under the new version (ccs reload).
+# Your sessions live in ~/.local/state/ccs and are NEVER touched by install or update: an update swaps the symlink and
+# has each running one go on under the new version (ccs reload), its agent undisturbed. With --restart it stops them
+# first, and starts exactly those again after, resuming each conversation.
 set -eu
 
 REPO="${CCS_REPO:-https://github.com/kaiwang13/ccs.git}"
@@ -38,7 +37,9 @@ RELEASES="${CCS_RELEASES_URL:-https://github.com/kaiwang13/ccs/releases}"
 VERSION="${CCS_VERSION:-latest}"
 PACKAGE="${CCS_PACKAGE:-}"
 ROOT="${CCS_HOME:-$HOME/.local/share/ccs}"
-BIN="${CCS_BIN_DIR:-$HOME/.local/bin}"
+# An install that put its commands elsewhere says so in bin-dir, for an update that is not told again.
+BIN="${CCS_BIN_DIR:-$(cat "$ROOT/bin-dir" 2>/dev/null || true)}"
+BIN="${BIN:-$HOME/.local/bin}"
 STATE="${CCS_STATE_DIR:-$HOME/.local/state/ccs}"
 # The configuration ccs reads (src/common/paths.js): the file CCS_CONFIG names, or ~/.config/ccs, which holds config.json
 # and the files it names, such as translate's key. `uninstall --purge` deletes this and no other configuration.
@@ -47,7 +48,7 @@ WRAPPER="$BIN/ccs"
 NMUX_WRAPPER="$BIN/nmux"
 
 # An install is SELF-CONTAINED: everything lands under $HOME, nothing needs sudo, and no file outside
-# $ROOT, $BIN and $STATE is written. When CCS_STATE_DIR / CCS_RUNTIME_DIR / CCS_CONFIG are set explicitly
+# $ROOT, $BIN and $STATE is written, but for the lines that put $BIN on your PATH where it is not (see on_path). When CCS_STATE_DIR / CCS_RUNTIME_DIR / CCS_CONFIG are set explicitly
 # they are pinned into the wrapper, so a second install elsewhere is fully isolated — it cannot see, stop
 # or delete the sessions of the install you actually use. That is what makes end-to-end testing safe.
 PIN_STATE="${CCS_STATE_DIR:-}"
@@ -97,14 +98,33 @@ platform_id() {
   echo "$_os-$_arch"
 }
 
-fetch() {  # fetch <url> <file>
-  if command -v curl >/dev/null 2>&1; then curl -fsSL -o "$2" "$1"; else wget -q -O "$2" "$1"; fi
+fetch() {  # fetch <url> <file> [show]   show: how far it is, on a terminal
+  if command -v curl >/dev/null 2>&1; then
+    if [ -n "${3:-}" ] && [ -t 2 ]; then curl -fL --retry 3 --progress-bar -o "$2" "$1"; else curl -fsSL --retry 3 -o "$2" "$1"; fi
+  else wget -q -O "$2" "$1"; fi
+}
+
+# The tag of the latest release, found without downloading it: the page of the latest release is the page of its tag. Nothing
+# where that cannot be found out, and then the download itself settles it.
+latest_tag() {
+  command -v curl >/dev/null 2>&1 || return 0
+  _to=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$RELEASES/latest" 2>/dev/null) || return 0
+  case "$_to" in */tag/v*) echo "${_to##*/tag/}" ;; esac
 }
 
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
   elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | cut -d' ' -f1
   fi
+}
+
+source_version() { sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$1/package.json" | head -1; }
+
+# Whether version $1 is later than $2, both like 0.7.0, with or without a v. What is no version is not.
+is_later() {
+  awk -v a="${1#v}" -v b="${2#v}" 'BEGIN {
+    if (a !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) exit 1
+    split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) exit !(x[i] + 0 > y[i] + 0); exit 1 }'
 }
 
 release_field() { sed -n "s/^$1=//p" "$2/RELEASE" | head -1; }
@@ -122,13 +142,25 @@ install_package() {
     _plat=$(platform_id)
     _file="$PACKAGE"
     if [ -z "$_file" ]; then
+      [ "$VERSION" != latest ] || { _tag=$(latest_tag); VERSION=${_tag:-latest}; }
+      _have=$(readlink -f "$ROOT/current" 2>/dev/null || true)
+      if [ -f "$_have/RELEASE" ] && [ "v$(release_field version "$_have")" = "$VERSION" ]; then
+        rm -rf "$_tmp"; RELEASE="$_have"; return 0        # the one there is: nothing to download
+      fi
+      # One built from a clone may be ahead of every release. It gives way to a later version, or to one that is asked for.
+      if [ -z "${CCS_VERSION:-}" ] && [ -d "$_have/.git" ] && ! is_later "$VERSION" "$(source_version "$_have")"; then
+        rm -rf "$_tmp"; RELEASE="$_have"
+        say "this ccs was built from a clone, and the latest release ($VERSION) is no later: 'git pull' there, then 'ccs update'"
+        say "  (to have the release all the same: CCS_VERSION=$VERSION)"
+        return 0
+      fi
       if [ "$VERSION" = latest ]; then _file="$RELEASES/latest/download/ccs-$_plat.tar.gz"
       else _file="$RELEASES/download/$VERSION/ccs-$_plat.tar.gz"; fi
     fi
     case "$_file" in
       http://*|https://*)
         say "downloading $_file"
-        fetch "$_file" "$_tmp.tar.gz" || { rm -rf "$_tmp" "$_tmp.tar.gz"; die "could not download $_file — is there a release for $_plat? (to build from source instead: CCS_REPO=<clone> sh install.sh)"; }
+        fetch "$_file" "$_tmp.tar.gz" show || { rm -rf "$_tmp" "$_tmp.tar.gz"; die "could not download $_file — is there a release for $_plat? (to build from source instead: CCS_REPO=<clone> sh install.sh)"; }
         if fetch "$_file.sha256" "$_tmp.sha256" 2>/dev/null; then
           _want=$(cut -d' ' -f1 "$_tmp.sha256"); _got=$(sha256_of "$_tmp.tar.gz")
           [ -z "$_got" ] || [ "$_want" = "$_got" ] || { rm -rf "$_tmp" "$_tmp.tar.gz" "$_tmp.sha256"; die "checksum mismatch for $_file"; }
@@ -239,12 +271,75 @@ write_wrapper() {
     else echo "exec \"$_node\" \"$ROOT/current/node_modules/nmux/libexec/nmux.js\" \"\$@\""; fi
   } > "$NMUX_WRAPPER"
   chmod 0755 "$NMUX_WRAPPER"
+  if [ "$BIN" = "$HOME/.local/bin" ]; then rm -f "$ROOT/bin-dir"; else printf '%s\n' "$BIN" > "$ROOT/bin-dir"; fi
 }
+
+# ---- your PATH ----
+# ~/.local/bin is on it on some systems and not on others, macOS among them. Where it is not, the file your shell reads gets
+# the lines between these two, and `uninstall` takes them out. Only for the usual place: whoever names another sees to it.
+PATH_BEGIN='# >>> ccs >>>'
+PATH_END='# <<< ccs <<<'
+
+shell_file() {
+  case "${SHELL:-}" in
+    */zsh) echo "${ZDOTDIR:-$HOME}/.zshrc" ;;
+    */fish) echo "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/ccs.fish" ;;
+    */bash)
+      # A terminal on macOS starts a login shell, which reads the first there is of these and not ~/.bashrc.
+      if [ "$(uname -s)" = Darwin ]; then
+        for _f in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do [ ! -f "$_f" ] || { echo "$_f"; return 0; }; done
+        echo "$HOME/.bash_profile"
+      else echo "$HOME/.bashrc"; fi ;;
+    *) echo "$HOME/.profile" ;;
+  esac
+}
+
+# Sees that a new terminal finds ccs. Says what it did, and what this one needs.
+on_path() {
+  case ":$PATH:" in *":$BIN:"*) return 0 ;; esac
+  if [ -n "${CCS_NO_MODIFY_PATH:-}" ] || [ "$BIN" != "$HOME/.local/bin" ]; then warn "$BIN is not on your PATH — add it to your shell profile"; return 0; fi
+  _f=$(shell_file)
+  if ! grep -qxF "$PATH_BEGIN" "$_f" 2>/dev/null; then
+    mkdir -p "$(dirname "$_f")" 2>/dev/null || true
+    # shellcheck disable=SC2016  # for the shell that reads it
+    case "$_f" in
+      *.fish) _line='contains -- "$HOME/.local/bin" $PATH; or set -gx PATH "$HOME/.local/bin" $PATH' ;;
+      *) _line='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac' ;;
+    esac
+    { [ ! -s "$_f" ] || [ -z "$(tail -c 1 "$_f")" ] || echo; printf '%s\n' "$PATH_BEGIN" "$_line" "$PATH_END"; } 2>/dev/null >> "$_f" \
+      || { warn "$BIN is not on your PATH, and $_f cannot be written — add it to your shell profile"; return 0; }
+    say "put ~/.local/bin on your PATH, in $_f"
+  fi
+  say "in this terminal, first:  export PATH=\"\$HOME/.local/bin:\$PATH\"   (a new one has it)"
+}
+
+# Takes those lines out again, and nothing else: not where one of the two is missing, nor while the directory has other commands.
+off_path() {
+  _others=$(ls -A "$BIN" 2>/dev/null | head -1)
+  for _f in "${ZDOTDIR:-$HOME}/.zshrc" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile" "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/ccs.fish"; do
+    grep -qxF "$PATH_BEGIN" "$_f" 2>/dev/null || continue
+    if [ -n "$_others" ]; then say "left ~/.local/bin on your PATH, in $_f: there are other commands in it"; continue; fi
+    _new=$(mktemp) || continue
+    # written into the file and not put in its place, which may be a link; a beginning with no end takes nothing with it
+    if awk -v b="$PATH_BEGIN" -v e="$PATH_END" '
+      $0 == b && !on { on = 1; kept = $0; next }
+      on && $0 == e { on = 0; next }
+      on { kept = kept "\n" $0; next }
+      { print }
+      END { if (on) print kept }' "$_f" > "$_new"
+    then cat "$_new" > "$_f" && say "took ~/.local/bin off your PATH, in $_f"; fi
+    rm -f "$_new"
+    case "$_f" in *.fish) [ -s "$_f" ] || rm -f "$_f" ;; esac
+  done
+}
+
+# The Node the installed ccs runs on: a package brings its own, and there may be no other on this machine.
+ccs_node() { sed -n 's/^exec "\([^"]*\)".*/\1/p' "$WRAPPER" | head -1; }
 
 # Names of sessions that are alive right now, one per line.
 running_sessions() {
   [ -x "$WRAPPER" ] || return 0
-  "$WRAPPER" ls --json 2>/dev/null | node -e '
+  "$WRAPPER" ls --json 2>/dev/null | "$(ccs_node)" -e '
     let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => {
       try { for (const r of JSON.parse(s)) if (r.live) console.log(r.name); } catch { /* no sessions */ }
     });' 2>/dev/null || true
@@ -257,19 +352,21 @@ point_current_at() {
 }
 
 cmd_install() {
+  # The same command everywhere: on a machine that has ccs, of whatever version, it brings that one up to date.
+  if [ -e "$ROOT/current" ]; then say "ccs is here already: updating it"; cmd_update; on_path; return 0; fi
   check_prereqs
-  [ -e "$ROOT/current" ] && warn "an install already exists at $ROOT — use 'update' to upgrade it"
   new_release
   point_current_at "$RELEASE"
   write_wrapper
   say "installed $(basename "$RELEASE")"
-  case ":$PATH:" in *":$BIN:"*) ;; *) warn "$BIN is not on your PATH — add it to your shell profile" ;; esac
-  say "next: ccs doctor --lite     then: cd <a project> && ccs new myproject"
+  on_path
+  command -v claude >/dev/null 2>&1 || command -v codex >/dev/null 2>&1 || say "ccs runs Claude Code and Codex: neither is here yet, so install one of them too"
+  say "start:  cd <a project> && ccs new      check:  ccs doctor --lite      later:  ccs update"
 }
 
 cmd_update() {
-  _hot=""
-  case "${1:-}" in "") ;; --hot) _hot=1 ;; *) die "unknown option '$1' for update (there is --hot)" ;; esac
+  _hot=1
+  case "${1:-}" in ""|--hot) ;; --restart) _hot="" ;; *) die "unknown option '$1' for update (there is --restart)" ;; esac
   check_prereqs
   [ -e "$ROOT/current" ] || die "no install found at $ROOT — run install first"
   _old=$(readlink -f "$ROOT/current")
@@ -288,12 +385,14 @@ cmd_update() {
   # "Already up to date" is about the release, not about the connector: it is not started at boot, so this may be the
   # only chance to bring it back after a reboot.
   if [ "$(readlink -f "$RELEASE")" = "$_old" ]; then
-    say "already up to date"
+    say "already up to date: $(basename "$_old")"
     if [ -n "$_feishu" ]; then "$WRAPPER" feishu start >/dev/null || warn "the Feishu connector did not start — run 'ccs feishu start'"; fi
     return 0
   fi
 
   _live=$(running_sessions)
+  # A release from before sessions could go on under another, as a rollback to one is, can only start them again.
+  [ -f "$RELEASE/src/cli/commands/reload.js" ] || _hot=""
   if [ -n "$_live" ] && [ -n "$_hot" ]; then
     say "leaving $(printf '%s\n' "$_live" | wc -l | tr -d ' ') running session(s) as they are"
   elif [ -n "$_live" ]; then
@@ -331,6 +430,7 @@ cmd_uninstall() {
   rm -f "$WRAPPER" "$NMUX_WRAPPER"
   rm -rf "$ROOT"
   say "removed $ROOT and $WRAPPER"
+  [ "$BIN" != "$HOME/.local/bin" ] || off_path
   if [ "$_purge" = "--purge" ]; then
     rm -rf "$STATE" "$CONFIG"
     say "purged session records and config"
@@ -347,16 +447,18 @@ case "${1:-install}" in
   uninstall) shift 2>/dev/null || true; cmd_uninstall "${1:-}" ;;
   -h|--help|help)
     cat <<EOF
-usage: install.sh [install|update [--hot]|uninstall [--purge]]
+usage: install.sh [install|update [--restart]|uninstall [--purge]]
 
-  install     install a release package (or build from source) and put a 'ccs' wrapper on your PATH
-  update      get the new version first, then stop running sessions, switch, and start them again;
-              with --hot, switch, and have running sessions go on under it, their agents undisturbed
+  install     install a release package (or build from source) and put a 'ccs' wrapper on your PATH; where
+              ccs is installed already, the same as update
+  update      get the new version first, then switch, and have running sessions go on under it, their agents
+              undisturbed; with --restart, stop them before and start them again after
   uninstall   remove the install; session records are kept unless --purge
 
 release package: CCS_VERSION (tag, default latest) CCS_PACKAGE (file or URL) CCS_RELEASES_URL
 from source:     CCS_REPO (a clone or git URL; setting it selects the source build) CCS_REF
 everywhere:      CCS_HOME CCS_BIN_DIR CCS_STATE_DIR CCS_RUNTIME_DIR CCS_CONFIG
+                 CCS_NO_MODIFY_PATH=1 leaves your shell's files alone where ~/.local/bin is not on your PATH
 EOF
     ;;
   *) die "unknown command '$1' (try: install, update, uninstall)" ;;

@@ -32,14 +32,14 @@ trap cleanup EXIT INT TERM
 
 # Fingerprint of what the installer must never touch: the set of session records, and every intent.json.
 #
-# state.json is DELIBERATELY EXCLUDED. intent.json is the user's intent and is written only by CLI
+# What a running session writes by itself is DELIBERATELY EXCLUDED: state.json, and its history's files. intent.json is the user's intent and is written only by CLI
 # processes; state.json is runtime state owned by each live sessiond, which rewrites it continuously
 # (heartbeats, status transitions). Hashing it would make this test fail on any machine that is actually
 # running sessions — the exact people it protects. Excluding it does not weaken the check: a deleted,
 # added or rewritten record still changes the record list or an intent.json.
 fingerprint() { [ -d "$REAL_STATE" ] || { echo "no-state-dir"; return; }
   { find "$REAL_STATE" -mindepth 1 -maxdepth 4 -type d -print 2>/dev/null | sort
-    find "$REAL_STATE" -type f ! -name 'state.json' -print0 2>/dev/null | sort -z \
+    find "$REAL_STATE" -type f -name 'intent.json' -print0 2>/dev/null | sort -z \
       | xargs -0 -r $SHA256 2>/dev/null
   } | $SHA256 | cut -d' ' -f1; }
 
@@ -79,6 +79,7 @@ say "nmux comes with it"
 grep -q 'current/libexec/nmux' "$CCS_BIN_DIR/nmux" && pass "nmux is the binary the package carries" || bad "nmux is not the package's binary"
 
 say "the installed ccs runs and is pointed at its own registry"
+"$WRAPPER" --version 2>/dev/null | grep -qE '^ccs [0-9]+\.[0-9]+\.[0-9]+ \(' && pass "ccs --version says which it is" || bad "ccs --version does not"
 if "$WRAPPER" ls >"$PREFIX/ls.log" 2>&1; then pass "ccs ls exits 0"; else bad "ccs ls failed"; tail -5 "$PREFIX/ls.log"; fi
 if "$WRAPPER" ls --json 2>/dev/null | grep -q '^\[\]$'; then pass "isolated registry is empty (cannot see your sessions)"
 else bad "isolated install sees sessions — NOT isolated"; "$WRAPPER" ls --json 2>/dev/null | head -5; fi
@@ -101,6 +102,9 @@ if sh "$INSTALLER" update >"$PREFIX/update.log" 2>&1; then pass "update exited 0
 grep -q "Feishu" "$PREFIX/update.log" && bad "update touched Feishu although the add-on was never enabled" || pass "update leaves the Feishu add-on alone when it is not enabled"
 
 if sh "$INSTALLER" update --hot >"$PREFIX/hot.log" 2>&1; then pass "update --hot exited 0"; else bad "update --hot failed"; tail -15 "$PREFIX/hot.log"; fi
+if "$WRAPPER" update >"$PREFIX/own.log" 2>&1; then pass "ccs update exited 0"; else bad "ccs update failed"; tail -15 "$PREFIX/own.log"; fi
+grep -q "already" "$PREFIX/own.log" && pass "ccs update knows it is up to date" || { bad "ccs update did not say it is up to date"; tail -5 "$PREFIX/own.log"; }
+if sh "$INSTALLER" >"$PREFIX/again.log" 2>&1 && grep -q "updating it" "$PREFIX/again.log"; then pass "the command that installs updates what is there"; else bad "installing again did not update"; tail -15 "$PREFIX/again.log"; fi
 if sh "$INSTALLER" update --cold >"$PREFIX/cold.log" 2>&1; then bad "update took an option there is not"; else pass "update refuses an option there is not"; fi
 
 # The connector is not started at boot, so "not running" must not be read as "never set up": an enabled add-on whose
@@ -150,7 +154,7 @@ say "THE STANDING RULE: your real session records are untouched"
 AFTER=$(fingerprint)
 if [ "$BEFORE" = "$AFTER" ]; then pass "real session records unchanged: same record set, every intent.json byte-identical"
 else bad "REAL SESSION RECORDS CHANGED — install/update/uninstall must never touch them"
-  find "$REAL_STATE" -type f ! -name 'state.json' -newer "$PREFIX/install.log" -print 2>/dev/null | head -5
+  find "$REAL_STATE" -type f -name 'intent.json' -newer "$PREFIX/install.log" -print 2>/dev/null | head -5
 fi
 
 printf '\n%s passed, %s failed\n' "$ok" "$fail"

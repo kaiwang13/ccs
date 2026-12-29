@@ -26,6 +26,8 @@ const USAGE = `usage:
   ccs phone [NAME]                      the view made for a phone, which ccs opens there by itself (docs/phone.md)
   ccs font [yes|no]                     whether this terminal's font has icons for the bar's buttons
   ccs doctor [--lite] [--accept-config]
+  ccs update [VERSION] [--restart]      the latest release, or that one: running sessions go on under it, their agents undisturbed
+  ccs --version
   ccs proxy [default|session|feishu|no-proxy|check …]   see and change the proxies (ccs proxy help)
   ccs feishu setup|start|stop|status|disable   optional Feishu add-on (docs/feishu.md)
   ccs translate [--to en|zh] [TEXT…]    the translate add-on, when it is on (docs/translate.md)
@@ -61,6 +63,14 @@ async function main(argv, io = {}) {
   const stdin = io.stdin || process.stdin;
   const [cmd, ...rest] = argv;
   if (cmd === 'help' || cmd === '--help' || cmd === '-h') { out.write(USAGE); return 0; }
+  if (cmd === '--version' || cmd === '-v' || cmd === 'version') { out.write(`${require('./commands/update.js').versionLine()}\n`); return 0; }
+  if (cmd === 'update') {                                     // needs nothing of the configuration, which a newer version may be the cure for
+    try { return await require('./commands/update.js').run(rest, { env, out, err }); } catch (e) {
+      if (!(e instanceof UsageError)) throw e;
+      err.write(`ccs: ${e.message}\n`);
+      return 2;
+    }
+  }
   if (cmd !== undefined && LATER.has(cmd)) { err.write(`ccs: '${cmd}' is not part of this milestone (M1); see docs/RUNBOOK.md\n`); return 2; }
   const ctx = makeContext({ env, out, err, stdin });
   try {

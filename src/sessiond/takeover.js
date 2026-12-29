@@ -69,7 +69,8 @@ async function takeOver({ paths, config, rec, env, waitMs = TAKEN_OVER_MS, serve
   const file = path.join(paths.sessionDir(id), 'session.json');
   const no = (/** @type {string} */ why, tried = false) => ({ ok: false, clients: 0, why, tried });
   const launch = tryLock(path.join(paths.sessionDir(id), 'launch.lock'));
-  if (!launch) return no('it is being started');
+  // up to v0.5 a session kept this lock for as long as it ran
+  if (!launch) return no(rec.state && rec.state.lifecycle === 'RUNNING' ? 'it was started by a ccs too old for that' : 'it is being started');
   try {
     let before = await statusOf(paths, id);
     for (const until = Date.now() + SETTLES_MS; before && UNDER_WAY.has(before.lifecycle) && Date.now() < until;) {

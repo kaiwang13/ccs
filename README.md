@@ -22,6 +22,25 @@ it is installed from source; a release package carries it built.
 Unlike `tmux` or `screen`, `ccs` does not own your scrollback. Each client renders into its own terminal,
 so you scroll with your normal mouse wheel, trackpad, and scrollbar — no prefix key, no copy mode.
 
+## Quick start
+
+On Ubuntu, any other Linux with glibc 2.28 or newer, and macOS (Apple silicon and Intel). No Node, compiler or `sudo` needed:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kaiwang13/ccs/main/install.sh | sh
+```
+
+The same command updates a machine that has ccs already, whatever its version, and sessions that are running go on. Then, with
+[Claude Code](https://code.claude.com/docs) or Codex installed and logged in:
+
+```sh
+cd my-project
+ccs new            # a session: Ctrl+Z leaves it running, ccs a comes back
+ccs update         # later: the next release
+```
+
+`ccs doctor --lite` checks the machine and says how to fix what is not right. More under [Install](#install).
+
 **Status: v0.6.2.** Installs from a **prebuilt package** per platform (Linux x64/arm64, macOS arm64/x64) — no
 Node, npm or compiler needed (see [Install](#install)). v0.6.0 runs sessions on nmux, the session host made in Rust that
 installs beside `ccs`, and adds add-ons, among them [translate](docs/translate.md): write to the agent in Chinese and read
@@ -40,13 +59,13 @@ the rest of the add-on's live checklist in [`docs/feishu.md`](docs/feishu.md) is
 
 - **Linux or macOS.** Process information comes from `/proc` on Linux and `libproc` on macOS, behind a
   single platform seam (`src/common/procinfo.js`); the native TTY addon builds on both.
-- **Node.js 24.x** (`package.json` pins 24.14.1; `install.sh` refuses anything older than 24) — one interpreter,
-  consistently: the native addons are compiled for its ABI, and Codex support additionally needs Node's built-in
-  `node:sqlite`. With nvm: `nvm install 24.14.1 && nvm alias default 24.14.1`
-- **gcc/clang, make, python3** — `node-gyp` builds `node-pty` and the bundled `ttyctl` addon from source
-  (on macOS: `xcode-select --install`)
-- **Rust (cargo)**, from [rustup](https://rustup.rs), only to install from source or run from a clone: it builds `nmux`, the
-  binary sessions run on. Without it ccs still works, on the older Node nmux it carries, and `ccs doctor` says so
+- **`curl` or `wget`, and `tar`**, to install the prebuilt package, which brings its own Node. Nothing else.
+- Only to [install from source](#from-source) or run from a clone:
+  - **Node.js 24.x** (`package.json` pins 24.14.1; `install.sh` refuses anything older than 24): the native addons are compiled
+    for its ABI, and Codex support needs its built-in `node:sqlite`. With nvm: `nvm install 24.14.1 && nvm alias default 24.14.1`
+  - **gcc/clang, make, python3**: `node-gyp` builds `node-pty` and the bundled `ttyctl` addon (on macOS: `xcode-select --install`)
+  - **Rust (cargo)**, from [rustup](https://rustup.rs): it builds `nmux`, the binary sessions run on. Without it ccs still works,
+    on the older Node nmux it carries, and `ccs doctor` says so
 - **Claude Code** installed and logged in. `ccs` accepts any credential Claude itself can use, and
   checks for them in this order: the `oauthAccount` record in `~/.claude.json`; the platform
   credential store (the **macOS Keychain**, or `~/.claude/.credentials.json` on Linux);
@@ -99,7 +118,9 @@ curl -fsSL https://raw.githubusercontent.com/kaiwang13/ccs/main/install.sh | sh
 
 That downloads the package for this machine, checks its SHA-256, unpacks it as a release under
 `~/.local/share/ccs/releases/`, points `~/.local/share/ccs/current` at it, and puts `ccs` and `nmux` in
-`~/.local/bin`. `CCS_VERSION=v0.6.0` pins a release instead of the latest. Offline, or to inspect it first:
+`~/.local/bin`. Where that is not on your PATH, as on macOS, it adds the lines that put it there to the file your shell reads
+(`~/.zshrc`, `~/.bashrc`, …), for new terminals; `CCS_NO_MODIFY_PATH=1` leaves your files alone. `CCS_VERSION=v0.6.0` pins a release
+instead of the latest. Offline, or to inspect it first:
 
 ```sh
 tar -xzf ccs-linux-x64.tar.gz          # unpacks to ccs-<version>-linux-x64/
@@ -117,49 +138,47 @@ ccs doctor --lite             # fix every FAIL before going further
 Builds the native addons and `nmux` on your machine; needs git, Node 24 (the exact version in `package.json`
 `engines`), npm, make, a C compiler and cargo:
 
-* [ ] 
-  ```sh
-  git clone git@github.com:kaiwang13/ccs.git ~/src/ccs
-  cd ~/src/ccs
-  CCS_REPO="$PWD" sh install.sh
-  ```
+```sh
+git clone https://github.com/kaiwang13/ccs.git ~/src/ccs
+cd ~/src/ccs
+CCS_REPO="$PWD" sh install.sh
+```
 
 Setting `CCS_REPO` is what selects the source build; the layout and the wrapper are the same.
 
 ### Update
 
-A package install updates to the latest release (or `CCS_VERSION`):
-
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kaiwang13/ccs/main/install.sh | sh -s update
+ccs update             # the latest release; ccs update 0.7.0 is that one
 ```
 
-A source install pulls, then installs from the clone again:
+A ccs from before v0.7.0 has no such command. There, and anywhere, the command that installs updates too:
 
 ```sh
-cd ~/src/ccs && git pull
-CCS_REPO="$PWD" sh install.sh update
+curl -fsSL https://raw.githubusercontent.com/kaiwang13/ccs/main/install.sh | sh
 ```
 
-**Your sessions survive an update — you never recreate them.** Session records live in
-`~/.local/state/ccs`, outside the install, and are never touched. The update builds (or downloads and
-checks) the new release **completely before anything stops**, so a failed build or a broken download
-changes nothing; then it stops the sessions that
-were running, switches the `current` symlink, and starts exactly those again with `--resume`, so each
-conversation continues where it was.
+Where you have the latest already, nothing is downloaded. An install that was built from a clone is built again from what the clone
+has now: `git pull` there, then `ccs update`. A release takes its place only when that is a later version, or is asked for
+(`CCS_VERSION=v0.7.0`).
 
-**With `--hot`, nothing stops** (`sh install.sh update --hot`, or `… | sh -s update --hot`). A session is an agent, held by a small
+**Your sessions survive an update — you never recreate them.** Session records live in `~/.local/state/ccs`, outside the install,
+and are never touched. The update downloads and checks (or builds) the new release **completely before anything changes**, so a
+broken download or a failed build leaves all as it was.
+
+**Nothing stops.** A session is an agent, held by a small
 process that does nothing else, and a server that draws, keeps the history and speaks to the terminals. Only the server is
 replaced, by the new version's, in about a second; the agent goes on with what it was doing. Attached terminals come back by
 themselves and become the new version's in place, with its keys and its bar; what you type in the second they are away is not
 kept. `ccs reload NAME|--all` does this for sessions still under an older version. If a new server does not come up, the session goes
 on under the old one, and so does a terminal whose new client does not start. What it cannot change until `ccs restart`: how the
-agent was started, and the small process itself. A terminal attached with a ccs from before this could be done has the new keys
+agent was started, and the small process itself. A session begun with a ccs too old for this goes on under that one, is named, and
+moves with `ccs restart NAME`, its conversation kept. `ccs update --restart` stops every running session first and starts it again. A terminal attached with a ccs from before this could be done has the new keys
 once you detach and attach again; `ccs reload` names those.
 
 **Running sessions also follow the installed version by themselves.** ccsd, which looks after the agents, notices that another
-release is installed, gives way to that one's, and that one moves the sessions as `--hot` does, one after another, each once nobody
-has typed in it for ten seconds. So a session that `--hot` could not move has its turn later, and a rollback is followed too. A
+release is installed, gives way to that one's, and that one moves the sessions as an update does, one after another, each once nobody
+has typed in it for ten seconds. So a session that the update could not move has its turn later, and a rollback is followed too. A
 release whose ccsd does not start gets no session, and if the first session it moves fails, it leaves the others as they are.
 `ccs ls` names the sessions that are still on another version, and why. `{ "update": { "follow": false } }` turns this off.
 Installing a new version is still yours to do: nothing is downloaded by itself.
@@ -190,7 +209,8 @@ CCS_E2E_REPO=$PWD sh test/e2e/install-e2e.sh    # against your working copy
 CCS_E2E_PACKAGE=dist/ccs-linux-x64.tar.gz sh test/e2e/install-e2e.sh   # against a release package
 ```
 
-An install is **self-contained**: everything lands under `$HOME`, nothing needs `sudo`, and setting
+An install is **self-contained**: everything lands under `$HOME`, nothing needs `sudo`, no file of yours is changed but the one your
+shell reads, where `~/.local/bin` is not on your PATH, and setting
 `CCS_HOME`, `CCS_BIN_DIR` and `CCS_STATE_DIR` gives you a fully isolated second install that cannot see or
 stop the sessions of the one you use — which is what makes that test safe to run on a live machine.
 
@@ -200,7 +220,7 @@ stop the sessions of the one you use — which is what makes that test safe to r
 sh ~/.local/share/ccs/current/install.sh uninstall
 ```
 
-Stops running sessions and removes the install and the wrapper. **Session records are kept** so a
+Stops running sessions and removes the install, the commands, and what it added to your PATH, unless `~/.local/bin` has other commands. **Session records are kept** so a
 reinstall picks them up; add `--purge` to delete them and the config too. Claude's own transcripts in
 `~/.claude/projects` are never touched by any of these commands.
 
