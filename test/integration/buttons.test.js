@@ -97,7 +97,7 @@ test('on a Claude session too, where typing still reaches Claude, Esc or a click
   const api = await startFakeOpenAI({ reply: (text) => `EN(${text})` });
   t.after(() => api.close());
   const ctx = makeCcsEnv(t, {
-    config: { overlay: { nerdFont: true }, addons: { translate: { enabled: true, provider: { baseUrl: api.baseUrl, model: 'm', apiKeyEnv: 'TRANSLATE_TEST_KEY' } } } },
+    config: { overlay: { nerdFont: true }, addons: { translate: { enabled: true, buttons: ['draft', 'compose', 'read', 'whole'], provider: { baseUrl: api.baseUrl, model: 'm', apiKeyEnv: 'TRANSLATE_TEST_KEY' } } } },
     env: { TRANSLATE_TEST_KEY: 'k1' },
   });
   assert.equal((await runCcs(ctx, ['new', 'tr', '--no-attach'])).code, 0);

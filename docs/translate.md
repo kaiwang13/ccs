@@ -31,6 +31,7 @@ Also in the section, each optional:
 | `provider.force` | false | true: the server, a vLLM, is told how the answer begins, for a model that would answer the text (below) |
 | `proxy` | the environment's | a URL, or `none`; http(s) proxies only |
 | `direct` | `{ "M-g": "draft", "M-e": "compose", "M-r": "read", "M-a": "whole" }` | keys that act at once: `M-g` is Alt+G |
+| `buttons` | `["draft", "whole"]` | which of these have a button on the bar; `compose` (Pad) and `read` (Read) can too, and their keys work without one |
 | `keys` | none | keys after the leader, as `{ "e": "compose" }` |
 | `draftEditor` | true | false leaves Ctrl+G to the agent's own editor |
 | `confirm` | true | false puts Ctrl+G's English in without asking |
@@ -53,7 +54,7 @@ translation between tags. A smaller model may still answer now and then, more so
 ```
 
 Alt+G, Alt+E, Alt+R and Alt+A are ccs's while you are attached: the agent never sees them, and the bar at the foot of the
-terminal has a button for each, to click after Alt+M. On a Mac, Alt is Option: Option+G, Option+R and Option+A work as they are. The terminal sends them as
+terminal has a button for Alt+G and Alt+A, to click after Alt+M (`buttons` says which). On a Mac, Alt is Option: Option+G, Option+R and Option+A work as they are. The terminal sends them as
 `©`, `®` and `å`, and ccs takes those as the keys, so while you are attached they are not typed into the agent. Option+E
 begins an accent on a Mac's keyboard and sends nothing by itself: press Option+E and then Space. A terminal set to send
 Option as Alt sends every one as it is (VS Code: `"terminal.integrated.macOptionIsMeta": true`; Terminal: Use Option as Meta

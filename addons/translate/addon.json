@@ -10,6 +10,7 @@
     "editor": "the agent's editor for a draft: a draft in Chinese comes back in English"
   },
   "direct": { "M-g": "draft", "M-e": "compose", "M-r": "read", "M-a": "whole" },
+  "buttons": ["draft", "whole"],
   "tips": { "draft": "English", "compose": "Pad", "read": "Read", "whole": "Full reply" },
   "icons": { "draft": "⇄", "compose": "✎", "read": "◉", "whole": "≡" },
   "nerdIcons": { "draft": "\udb81\uddca", "compose": "\udb80\udfeb", "read": "\udb85\udcf7", "whole": "\udb80\udf69" },

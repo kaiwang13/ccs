@@ -9,13 +9,14 @@
  *     "keys":        { "e": "compose" },     the key after ccs's leader (config addons.leader) that runs an action
  *     "direct":      { "M-e": "compose" },   a key that runs one at once, with no leader: `M-e` is Alt+E
  *     "tips":        { "compose": "Pad" },   the word on the bar's button for an action
+ *     "buttons":     ["compose"],            which of those have a button; all of them where this is left out
  *     "icons":       { "compose": "✎" },     and a character before it, one column wide and in every font
  *     "nerdIcons":   { "compose": "\udb80\udfeb" },  the same from a Nerd Font's icons, for a terminal that has one
  *     "notes":       { "compose": "Write in Chinese" },  what it does, for when the mouse is over it: two dozen letters at most
  *     "commands":    { "translate": "…" },  `ccs translate …`
  *     "draftEditor": "editor" }             the action an agent runs as the editor of a draft (VISUAL, EDITOR)
  *
- * One is on when its section of the configuration says `"enabled": true`; `keys` and `direct` there take the place of the
+ * One is on when its section of the configuration says `"enabled": true`; `keys`, `direct` and `buttons` there take the place of the
  * manifest's, and `"draftEditor": false` keeps the agents' own editor. Each is run as `node <dir>/<main> <action or command>
  * …`. An action is run by the attach client (nmux's `actions`), which tells it the session in NMUX_SESSION and NMUX_SOCK;
  * what else it needs it reads with the SDK (src/addon/sdk.js).
@@ -28,7 +29,7 @@ const API = 1;
 
 /** @typedef {{name: string, api: number, main: string, actions?: Record<string, string>, keys?: Record<string, string>,
  *            direct?: Record<string, string>, tips?: Record<string, string>, icons?: Record<string, string>,
- *            nerdIcons?: Record<string, string>, notes?: Record<string, string>, commands?: Record<string, string>, draftEditor?: string, dir: string}} Manifest */
+ *            nerdIcons?: Record<string, string>, notes?: Record<string, string>, buttons?: string[], commands?: Record<string, string>, draftEditor?: string, dir: string}} Manifest */
 
 const isPlainObject = (/** @type {unknown} */ v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** @param {unknown} v */
@@ -41,6 +42,7 @@ function valid(m, name) {
     && texts(m.tips) && texts(m.icons) && texts(m.nerdIcons) && texts(m.notes) && texts(m.commands)
     && [m.keys, m.direct].every((t) => Object.values(t || {}).every((a) => Object.hasOwn(m.actions || {}, a)))
     && [m.tips, m.icons, m.nerdIcons, m.notes].every((t) => Object.keys(t || {}).every((a) => Object.hasOwn(m.actions || {}, a)))
+    && (m.buttons === undefined || (Array.isArray(m.buttons) && m.buttons.every((/** @type {unknown} */ a) => typeof a === 'string' && Object.hasOwn(m.actions || {}, a))))
     && (m.draftEditor === undefined || Object.hasOwn(m.actions || {}, m.draftEditor));
 }
 
@@ -98,6 +100,7 @@ function attachActions(config, dir) {
       if (action !== m.draftEditor) actions[`${m.name}.${action}`] = argvOf(m, action);
     }
     const section = sectionOf(config, m.name);
+    const shown = Array.isArray(section.buttons) ? section.buttons : m.buttons;
     for (const [table, into] of /** @type {const} */ ([['keys', bindings], ['direct', direct]])) {
       const own = section[table];
       for (const [key, action] of Object.entries(isPlainObject(own) ? own : (m[table] || {}))) {
@@ -106,6 +109,7 @@ function attachActions(config, dir) {
     }
     for (const [table, into] of /** @type {const} */ ([['tips', tips], ['icons', icons], ['nerdIcons', nerdIcons], ['notes', notes]])) {
       for (const [action, text] of Object.entries(m[table] || {})) {
+        if (shown && !shown.includes(action)) continue;          // its key works all the same
         if (Object.hasOwn(actions, `${m.name}.${action}`)) into[`${m.name}.${action}`] = text;
       }
     }

@@ -69,6 +69,22 @@ test('an add-on\'s keys that act at once go beside ccs\'s, with the words the ba
   assert.equal(manifests(addons(t, { bad: { ...NOTES, name: 'bad', notes: { missing: 'x' } } })).length, 0, 'a note for no action');
 });
 
+test('which actions have a button is the manifest\'s to say, and the configuration\'s before it; their keys work without one', (t) => {
+  const two = { ...NOTES, actions: { ...NOTES.actions, list: 'all of them' }, direct: { 'M-n': 'open', 'M-l': 'list' }, tips: { open: 'Notes', list: 'List' }, icons: { open: '✎', list: '≡' } };
+  const keysOf = (/** @type {object} */ manifest, /** @type {object} */ section = {}) => /** @type {any} */ (attachActions({ addons: { notes: { enabled: true, ...section } } }, addons(t, { notes: manifest })).keys);
+  assert.deepEqual(Object.keys(keysOf(two).tips), ['notes.open', 'notes.list'], 'all, where nobody says');
+  const some = keysOf({ ...two, buttons: ['list'] });
+  assert.deepEqual([some.tips, some.icons], [{ 'notes.list': 'List' }, { 'notes.list': '≡' }]);
+  assert.deepEqual(some.direct, { 'M-n': 'notes.open', 'M-l': 'notes.list' });
+  assert.deepEqual(Object.keys(keysOf({ ...two, buttons: ['list'] }, { buttons: ['open', 'list'] }).tips), ['notes.open', 'notes.list']);
+  const none = keysOf(two, { buttons: [] });
+  assert.equal('tips' in none, false);
+  assert.deepEqual(Object.keys(none.direct), ['M-n', 'M-l']);
+  assert.equal(manifests(addons(t, { bad: { ...NOTES, name: 'bad', buttons: ['missing'] } })).length, 0, 'a button for no action');
+  const translate = manifests().find((m) => m.name === 'translate');
+  assert.deepEqual(translate && translate.buttons, ['draft', 'whole']);
+});
+
 test('a command of an add-on that is on runs it; of one that is off says which; of none is nobody\'s', (t) => {
   const dir = addons(t, { notes: NOTES });
   const on = addonCommand({ addons: { notes: { enabled: true } } }, 'notes', ['a', 'b'], dir);
