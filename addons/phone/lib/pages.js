@@ -113,7 +113,7 @@ function button(c, x, y, w, words, act, kind = 'line') {
 /**
  * A field to write in, and where the cursor is in it. The button at its end is always the same one. @param {Canvas} c @param {number} y @param {Text} text
  * @param {{hint: string, most: number, sign?: string, send?: string, ready?: boolean, x?: number, ground?: string, ghost?: string}} o `send`: what that button does; `ground`: its colour;
- *   `ghost`: what Tab puts there while it is empty, in grey
+ *   `ghost`: what is suggested for it while it is empty, in grey
  * @returns {{y: number, cursor: {x: number, y: number}}} the row below it
  */
 function field(c, y, text, { hint, most, sign = '', send = '', ready = true, x = 1, ground = 'page', ghost = '' }) {
@@ -135,8 +135,8 @@ function field(c, y, text, { hint, most, sign = '', send = '', ready = true, x =
   if (sign) c.put(x + 2, y, sign, 'teal');
   for (let k = 0; k < high; k++) c.put(from0, y + k, empty ? (k === most - 1 && says.length > most ? cut(`${says[k]}…`, room) : says[k]) : drawn[from + k], empty ? (ghost ? 'soft' : 'dim') : 'white', { to: from0 + room + 1 });
   if (send && empty && ghost) {
-    // the key is named where the button is, which has nothing to send yet; a tap there is that key
-    c.put(x + w - 5, y + high - 1, 'tab', 'dim');
+    // where the button is that has nothing to send yet
+    c.put(x + w - 5, y + high - 1, 'Use', 'teal', { b: true });
     c.hit(x + w - 10, y - 1, 10 + x, high + 1, 'suggest');
   } else if (send) {
     const go = ready && !empty;

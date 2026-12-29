@@ -51,7 +51,7 @@ read further up the box gives way to one line, which says how much is new and le
 - What the agent asks comes up from the foot, with what it is about and a button for each answer, in all of its words. Before it answers,
   ccs looks whether that question is still there. Codex's answers have no keys: ccs moves its choice to yours with the arrows, sees that
   it got there, and only then confirms. A question that takes several answers or a typed one is answered on the agent's own screen.
-- What Claude suggests to say next is in the empty box, in grey: **Tab** takes it, to be sent or changed first. When the agent suggests nothing
+- What Claude suggests to say next is in the empty box, in grey: **Use** puts it there, to be sent or changed first. When the agent suggests nothing
   and its answer ends in a question a yes answers, that is a yes.
 - What is in the box is what goes out, as it is.
 - When another session needs you, a line at the top takes you there.
@@ -100,14 +100,15 @@ A swipe only scrolls, a tap does what is written where you tap, and what does so
 | Swipe | scroll |
 | Tap a message | copy it, see the original, or quote an answer |
 | Double tap | translate what you wrote, or else the conversation or the file |
-| `tab` | take the grey suggestion |
+| Tap **Use** | put the grey suggestion in the box |
 | `esc` | back |
 | `/` | commands |
 | `^C`, twice | stop what the agent does |
 | `^Z` | leave ccs from wherever you are: your sessions go on, and what is written is kept; on the agent's own screen, back from there |
 
-Termius sends Tab for a double tap and does not say that it was one. So while there is a suggestion a double tap takes it; another puts it back
-and translates. `shift tab`, twice, changes the agent's mode, as the menu does. Sideways swipes, long presses and pinching are Termius's own.
+Termius sends Tab for a double tap, does not say that it was one, and has no setting for it. So on a phone Tab is a double tap and nothing
+else: it never puts anything in the box. On the agent's own screen and in the real terminal it is the agent's, as every key is.
+`shift tab`, twice, changes the agent's mode, as the menu does. Sideways swipes, long presses and pinching are Termius's own.
 In a terminal that sends no taps the arrows and Tab go from one thing to the next, and Enter does it.
 
 ## How it looks

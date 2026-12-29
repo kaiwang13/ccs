@@ -34,12 +34,12 @@ const NOTE_MS = 6000;
 const FRAME_MS = 40;
 /** How long something has to have been there to be tapped: a button that has just come under a finger was not what it was for. */
 const THERE_MS = 600;
-/** So long after a tap that has a message's buttons come, another in the same place is not for the one that came there. */
+/** So long after a tap that has another button come where it was, one more in the same place is not for that button. */
 const SPOT_MS = 1200;
 /** The time to undo what a single tap sends, in steps that are shown. */
 const UNDO = { steps: 3, ms: 900 };
 /** What the gestures and keys do, for the page that says so. @type {[string, string][]} */
-const GESTURES = [['Swipe', 'scroll'], ['Tap a message', 'copy or quote it, or see the original'], ['Double tap', 'translate what you wrote, or else the page'], ['tab', 'take the grey suggestion'],
+const GESTURES = [['Swipe', 'scroll'], ['Tap a message', 'copy or quote it, or see the original'], ['Double tap', 'translate what you wrote, or else the page'], ['Tap Use', 'put the grey suggestion in the box'],
   ['esc', 'back'], ['/', 'commands'], ['^C, twice', 'stop the agent'], ['^Z', 'leave ccs; your sessions go on']];
 /** How much of the agent's screen and what scrolled off it can be scrolled through. */
 const SCREEN_ROWS = 150;
@@ -74,9 +74,9 @@ const TOUCHED = /^(?:libghostty|termius)\b/i;
  *           an open file; `zh`: it is read in Chinese; `bare`: with nothing at its foot */
 /** @typedef {{s: Session, conv: sdk.Conversation, talk: Talk, files: Files, up: number, was: number, news: number, question: Question|null, busy: boolean, mode: string|null,
  *             tab: string, from: string, opened: string[], shown: Map<string, Shown>, dir: any, find: Draft, hits: string[]|null, fileScroll: number, fileSel: string|null,
- *             sheet: string|null, sheetScroll: number, typed: Draft|null, screen: string|null, hint: string|null, pillsFrom: number, pillsNext: number, promptAt: number, lastAt: number, read: boolean, turned?: boolean, free?: boolean, suggested?: string|null, taken?: string, turned?: {zh: string, en: string}}} Open
+ *             sheet: string|null, sheetScroll: number, typed: Draft|null, screen: string|null, hint: string|null, pillsFrom: number, pillsNext: number, promptAt: number, lastAt: number, read: boolean, turned?: boolean, free?: boolean, suggested?: string|null, turned?: {zh: string, en: string}}} Open
  *           `tab`: chat, files, or a file's path, which was opened `from` one of these; `up`: how far it is scrolled up, `was` before the end was gone to, and `news`: what
- *           has been said since; `turned`: what is written, as it was and in English; `free`: the agent waits for what you say; `suggested`: what the agent suggests to say next, and `taken`, what was put in the box of it; `typed`: what a command is looked for with; `screen`: what is on the agent's, while that is shown */
+ *           has been said since; `turned`: what is written, as it was and in English; `free`: the agent waits for what you say; `suggested`: what the agent suggests to say next; `typed`: what a command is looked for with; `screen`: what is on the agent's, while that is shown */
 
 /** The first line of a text, as a list shows it: without what lays it out. @param {string} s */
 const oneLine = (s) => (s.split('\n').find((l) => l.trim() && !/^\s*(?:```|\|?[-:| ]+\|?$)/.test(l)) || '').replace(/^[\s#>*-]+|[*`_]{1,3}(?=\S)|(?<=\S)[*`_]{1,3}/g, '').trim();
@@ -158,7 +158,7 @@ class App {
     /** Pages that something other than you changed, with when: what was there before. @type {{rows: import('./look').Row[], until: number}[]} */ this.gone = [];
     this.handAt = 0;
     /** When what the agent asks came up, and when it was told to stop. */ this.askedAt = 0;
-    /** The tap that had a message's buttons come. */ this.tapped = { x: 0, y: 0, at: 0, act: '' };
+    /** The last tap that had another button come where it was. */ this.tapped = { x: 0, y: 0, at: 0, act: '' };
     /** What a key was pressed for once. */ this.asking = { act: '', at: 0 };
     /** @type {P.Page & {places?: Map<string, [number, number]>}} */ this.view = { rows: [], cursor: null, maxScroll: 0 };
     /** @type {Record<string, ReturnType<typeof setTimeout>|undefined>} */ this.timers = {};
@@ -275,23 +275,12 @@ class App {
     return o.suggested || (o.free && o.talk.asksYes() ? YES : '');
   }
 
-  /** Puts it in the box, to be changed or sent. @returns {boolean} whether there was one */
+  /** Puts it in the box, to be changed or sent: only a tap on its button does. */
   takeSuggestion() {
     const it = this.suggestion();
-    if (!it || !this.open) return false;
-    this.open.taken = it;
+    if (!it || !this.open) return;
     this.drafts.set(this.open.s.id, new Draft(it));
     this.draw();
-    return true;
-  }
-
-  /** Takes back what a double tap has put there, when it is still only that. @returns {boolean} whether it was */
-  putBack() {
-    const o = this.open;
-    if (!o || !o.taken || o.taken !== this.draft().text()) return false;
-    o.taken = '';
-    this.drafts.set(o.s.id, new Draft());
-    return true;
   }
 
   /** @param {P.Page} page */
@@ -1308,7 +1297,7 @@ class App {
       const { x, y, at, act: before } = this.tapped;
       if (act !== before && now - at < SPOT_MS && Math.abs(m.x - x) <= 3 && Math.abs(m.y - y) <= 1) return undefined;
       if (!this.gone.every(same)) return undefined;
-      if (act.startsWith('piece:')) this.tapped = { x: m.x, y: m.y, at: now, act };
+      if (act === 'suggest' || act.startsWith('piece:')) this.tapped = { x: m.x, y: m.y, at: now, act };
       return void this.act(act);
     }
     if (this.focus) { this.focus = null; this.draw(); }
@@ -1319,8 +1308,7 @@ class App {
   doubled() {
     const o = this.open;
     if (!o || o.sheet || this.help || o.screen !== null) return undefined;
-    // what a double tap has only just taken was not what it was for
-    if (this.zh && o.tab === 'chat') return !this.putBack() && this.turnDraft() ? undefined : this.turnChinese();
+    if (this.zh && o.tab === 'chat') return this.turnDraft() ? undefined : this.turnChinese();
     if (this.zh && o.tab !== 'files') return void this.act('filezh');
     if (o.tab !== 'chat' || o.question) return undefined;
     if (o.up) { o.up = 0; o.news = 0; return this.draw(); }
@@ -1358,6 +1346,7 @@ class App {
 
   /** @param {string} key */
   key(key) {
+    if (key !== 'tab') this.tapped.at = 0;
     const o = this.open;
     const page = Math.max(3, this.size().rows - 8);
     if (key === 'leave') return this.leave();
@@ -1374,8 +1363,9 @@ class App {
       return o || this.page !== 'sessions' || this.only !== 'all' ? this.back() : this.finish(0);
     }
     if (key === 'back-tab') return o && o.mode !== null && !o.question && !o.sheet ? this.twice('mode', `${o.mode ? `Its mode is ${o.mode}. ` : ''}Press again to change it`) : undefined;
-    if (key === 'tab' && o && !o.sheet && o.tab === 'chat' && o.screen === null && !o.up && !this.focus && (this.takeSuggestion() || (!this.touch && this.turnDraft()))) return undefined;
+    // a phone sends Tab for a double tap, and does not say so: there it is never a key, and puts nothing in the box
     if (key === 'tab' && this.touch) return this.doubled();
+    if (key === 'tab' && o && !o.sheet && o.tab === 'chat' && o.screen === null && !o.up && !this.focus && this.turnDraft()) return undefined;
     if (!o) return this.keyOnList(key);
     if (o.sheet === 'commands' && o.typed) {
       if (key === 'enter' && !this.focus) { const [first] = this.commandList(); return first && o.typed.text().trim() ? void this.act(first[4]) : undefined; }
@@ -1445,6 +1435,7 @@ class App {
 
   /** @param {string} text */
   text(text) {
+    this.tapped.at = 0;                                   // what is typed is between two taps
     const o = this.open;
     this.focus = null;
     const line = text.replace(/\s+/g, ' ');

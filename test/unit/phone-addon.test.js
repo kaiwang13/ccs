@@ -755,11 +755,11 @@ test('the box stands on the page by itself: two rows, and one button, which send
   assert.match(plain(p({ hint: 'Message Claude while it works', cols: 38 }).rows[30]), /Message Claude +↑/);
 });
 
-test('what is suggested is grey in the empty box, with the key that takes it, and gone once you write', () => {
+test('what is suggested is grey in the empty box, with a button that takes it, and gone once you write', () => {
   const p = (/** @type {object} */ more) => chat({ cols: 47, pills: [], talk: [], ...more });
   const one = p({ ghost: 'run the tests' });
-  assert.match(plain(one.rows[30]), /^ ▐ run the tests +tab +▌ $/);
-  assert.equal(tap(one, /tab/), 'suggest');
+  assert.match(plain(one.rows[30]), /^ ▐ run the tests +Use +▌ $/);
+  assert.equal(tap(one, /Use/), 'suggest');
   const at = plain(one.rows[30]).indexOf('run');
   assert.equal(one.rows[30].cells[at].fg, LOOK.c.soft);
   assert.equal(p({}).rows[30].cells[at].fg, LOOK.c.dim, 'what the box is for is fainter');
@@ -833,22 +833,34 @@ test('what is in the box is what goes out: a double tap puts what you wrote in C
   b.stop();
 });
 
-test('Tab takes the suggestion as the agent has it; a double tap, which is the same key, translates, and puts back what it took', () => {
+test('a double tap, which Termius sends as Tab, never takes the suggestion: its button does, and a second tap there does not send it', async () => {
   const a = writing(async (t) => `中(${t})`, { suggested: 'run the tests' });
-  assert.equal(a.app.suggestion(), 'run the tests');
-  a.app.key('tab');
+  a.app.touch = true;
+  const act = a.app.does.bind(a.app);
+  /** @type {string[]} */ const did = [];
+  a.app.act = async (/** @type {string} */ v) => { did.push(v); return v === 'send' ? undefined : act(v); };
+  for (const zh of [false, true, false]) {
+    a.app.key('tab');
+    assert.deepEqual([a.app.draft().text(), a.app.inChinese()], ['', zh]);
+  }
+  a.draw();
+  a.app.gone = [];
+  const use = a.at(/Use/);
+  a.app.mouse(use);
+  await wait(1);
   assert.equal(a.app.draft().text(), 'run the tests');
-  assert.equal(a.app.inChinese(), true);
-  a.app.key('tab');                                                           // it was a double tap, and meant the other thing
-  assert.equal(a.app.draft().text(), '');
-  assert.equal(a.app.inChinese(), false);
-  a.o.suggested = null;
-  a.app.key('tab');
-  assert.equal(a.app.inChinese(), true);
-  a.app.text('half a thought');                                               // English has nothing to translate: the conversation is
-  a.app.key('tab');
-  assert.equal(a.app.draft().text(), 'half a thought');
-  assert.equal(a.app.inChinese(), false);
+  a.draw();
+  a.app.gone = [];
+  a.app.tapped.at -= 900;
+  a.app.mouse(use);                                                           // ↑ is there now
+  assert.deepEqual(did, ['suggest']);
+  a.app.key('tab');                                                           // English has nothing to translate: the conversation is
+  assert.deepEqual([a.app.draft().text(), a.app.inChinese()], ['run the tests', true]);
+  a.app.text('!');                                                            // you went on: ↑ is what you mean
+  a.draw();
+  a.app.gone = [];
+  a.app.mouse(use);
+  assert.deepEqual(did, ['suggest', 'send']);
   a.stop();
 });
 

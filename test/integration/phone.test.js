@@ -419,7 +419,7 @@ test('a connection that is lost goes on where it was, with what was written', { 
   await shows(third, /All 2/);                               // it was left, not lost
 });
 
-test('what the agent suggests to say next is in the box, in grey, and Tab takes it; your own messages are in Chinese too', { timeout: 120000 }, async (t) => {
+test('what the agent suggests to say next is in the box, in grey, and a tap takes it, not a double one; your own messages are in Chinese too', { timeout: 120000 }, async (t) => {
   const api = await startFakeOpenAI({ reply: (/** @type {string} */ said, /** @type {string} */ system) => (/into Simplified Chinese/.test(system) ? `中(${said})` : `EN(${said})`) });
   t.after(() => api.close());
   const { desk, phone, says } = await setup(t, { claude: { frame: true, suggest: 'run the whole suite' },
@@ -430,13 +430,20 @@ test('what the agent suggests to say next is in the box, in grey, and Tab takes 
   await tap(phone, /中\(check the units\)/);
   await tap(phone, /Original/);
   await shows(phone, /▐ check the units ▌/);
-  await shows(phone, /run the whole suite +tab/);                  // in grey, as the agent has it
+  await tap(phone, /中文/);
+  await shows(phone, /▐ 中\(check the units\) ▌/);
+  await shows(phone, /run the whole suite +Use/);                  // in grey, as the agent has it
+  phone.write('\t');                                              // a double tap: the conversation is as it was written
+  await shows(phone, /▐ check the units ▌/);
   phone.write('\t');
+  await shows(phone, /▐ 中\(check the units\) ▌/);
+  await shows(phone, /run the whole suite +Use/);                  // and the box is as it was
+  await tap(phone, /Use /);
   await shows(phone, /run the whole suite .*↑/);
   phone.write('\r');
   await desk.waitText(/RECEIVED: run the whole suite/, 10000);
   await shows(phone, /▐ 中\(run the whole suite\) ▌/);
-  await tap(phone, /tab /);
+  await tap(phone, /Use /);
   phone.write(' twice');
   await tap(phone, /↑/);
   await desk.waitText(/RECEIVED: run the whole suite twice/, 10000);
