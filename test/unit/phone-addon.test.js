@@ -832,6 +832,25 @@ test('Tab takes what is suggested; a double tap, which is the same key, changes 
   a.stop();
 });
 
+test('Ctrl+Z leaves from any page, with what is written kept', () => {
+  for (const more of [{}, { sheet: 'menu' }, { tab: 'files' }, { question: PERMISSION }, { up: 5 }]) {
+    const a = opened(more);
+    /** @type {any[]} */ const did = [];
+    a.app.finish = (code) => { did.push(code); };
+    a.app.keepDraft = () => { did.push('kept'); };
+    a.app.visit = () => {};
+    a.app.input('\x1a');
+    assert.deepEqual(did, ['kept', 0], JSON.stringify(Object.keys(more)));
+    a.stop();
+  }
+  const { app } = lone();
+  /** @type {any[]} */ const did = [];
+  app.finish = (code) => { did.push(code); };
+  app.keepDraft = () => {};
+  app.input('\x1a');
+  assert.deepEqual(did, [0], 'and from the list');
+});
+
 test('a yes is offered to an answer that ends in a question a yes answers, when the agent suggests nothing', () => {
   const yes = (/** @type {string} */ text, more = []) => { const t = new Talk('/x'); t.take([{ kind: 'text', key: 'a', text }, .../** @type {any[]} */ (more)]); return t.asksYes(); };
   for (const t of ['All pass.\n\nShall I push both branches?', 'Do you want me to go on?', 'Done. Should I commit it?', '都好了。要我提交吗？', '**Shall I commit this?**']) assert.equal(yes(t), true, t);

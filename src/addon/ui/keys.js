@@ -22,7 +22,7 @@ const SEQ = {
 /** @type {Record<string, string>} */
 const CTRL = {
   '\r': 'enter', '\n': 'newline', '\t': 'tab', '\x7f': 'backspace', '\x08': 'backspace', '\x01': 'home', '\x05': 'end',
-  '\x15': 'kill-start', '\x0b': 'kill-end', '\x03': 'cancel', '\x13': 'send', '\x02': 'left', '\x06': 'right', '\x0c': 'language',
+  '\x15': 'kill-start', '\x0b': 'kill-end', '\x03': 'cancel', '\x13': 'send', '\x02': 'left', '\x06': 'right', '\x0c': 'language', '\x1a': 'leave',
 };
 
 /**

@@ -42,7 +42,7 @@ const UNDO = { steps: 3, ms: 900 };
 /** What the gestures and keys do, for the page that says so. @type {[string, string][]} */
 const GESTURES = [['Swipe', 'scroll; reading on hides the buttons of a file'], ['Pull down the list', 'look for a session'], ['Pull past the end', 'the next session that has something for you'],
   ['Pull down a file', 'close it'], ['Tap a file’s text', 'lower half a page on, upper half a page back'], ['Tab', 'take what is suggested, while something is'], ['Double tap, or ^L', 'Chinese, or as it was written'], ['Tap EN above the box', 'send it as you wrote it'], ['Hold, drag sideways', 'back, or to the files'],
-  ['Tap the name', 'the sessions you were in last'], ['Tap a badge', 'a session’s buttons, in the list'], ['Tap an answer', 'copy, quote, Chinese or the original'], ['shift tab', 'the next mode'], ['/', 'commands, by name'], ['^C', 'stop the agent'], ['esc', 'back']];
+  ['Tap the name', 'the sessions you were in last'], ['Tap a badge', 'a session’s buttons, in the list'], ['Tap an answer', 'copy, quote, Chinese or the original'], ['shift tab', 'the next mode'], ['/', 'commands, by name'], ['^C', 'stop the agent'], ['esc', 'back'], ['^Z', 'leave ccs; your sessions go on']];
 /** How much of the agent's screen and what scrolled off it can be scrolled through. */
 const SCREEN_ROWS = 150;
 /** The most a terminal is given for its clipboard. */
@@ -1499,6 +1499,7 @@ class App {
   key(key) {
     const o = this.open;
     const page = Math.max(3, this.size().rows - 8);
+    if (key === 'leave') return this.leave();
     if (key === 'page-up' || key === 'page-down') return void this.roll(key === 'page-up' ? page : -page);
     if (this.help) return key === 'up' || key === 'down' ? void this.roll(key === 'up' ? 2 : -2) : this.back();
     if (key === 'cancel') {
@@ -1547,6 +1548,13 @@ class App {
     if (!d.text() && this.dragged(key)) return undefined;
     if (d.edit(key)) this.draw();
     return undefined;
+  }
+
+  /** Ctrl+Z, from wherever you are: as at a desk, the sessions go on, and what is written is kept. */
+  leave() {
+    this.keepDraft();
+    if (this.open) this.visit(this.open.s);
+    this.finish(0);
   }
 
   /** @param {string} key */
@@ -1694,6 +1702,10 @@ class App {
     process.on('uncaughtException', wrong);
     process.on('unhandledRejection', wrong);
     const code = await done;
+    // what was tapped and not undone goes, though you did not wait for it
+    const { pending } = this;
+    this.pending = null;
+    if (pending) await pending.go().catch((e) => { said.push(`ccs phone: ${pending.words} was not sent: ${e.message}\n`); });
     process.off('uncaughtException', wrong);
     process.off('unhandledRejection', wrong);
     for (const t of Object.values(this.timers)) clearTimeout(t);
@@ -1706,6 +1718,7 @@ class App {
     this.inp.pause();
     process.stderr.write = write;
     if (said.length) process.stderr.write(said.join(''));
+    if (code === 0) this.out.write('\x1b[2m── ccs · your sessions keep running · ccs ──\x1b[0m\n');
     return /** @type {number} */ (code);
   }
 }

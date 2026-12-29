@@ -446,3 +446,25 @@ test('what the agent suggests to say next is in the box, in Chinese when that is
   await shows(phone, /tab ▌ +run the whole suite/);
   assert.doesNotMatch(await text(phone), /▐ 中\(/);
 });
+
+test('Ctrl+Z leaves the phone view, the session goes on, and what was written is there the next time', { timeout: 90000 }, async (t) => {
+  const { ctx, desk, phone } = await setup(t);
+  await tap(phone, /desk/);
+  await shows(phone, /Message Claude/);
+  phone.write('half a thought');
+  await shows(phone, /half a thought/);
+  await tap(phone, /⋮/);
+  await tap(phone, /Commands/);
+  await tap(phone, /Commit it/);                               // which waits a moment, to be undone
+  await shows(phone, /Undo/);
+  phone.write('\x1a');
+  assert.equal((await phone.exited).exitCode, 0);
+  assert.match((await phone.lines()).join('\n'), /── ccs · your sessions keep running · ccs ──/);
+  assert.equal(phone.term.modes.mouseTrackingMode, 'none');
+  await desk.waitText(/RECEIVED: Commit it/, 10000);            // and was not
+  desk.write('still here\r');
+  await desk.waitText(/RECEIVED: still here/, 10000);
+  const again = spawnInTerminal({ file: process.execPath, args: [CCS, 'phone', 'desk'], env: ctx.env, cwd: ctx.work, cols: 59, rows: 31 });
+  t.after(() => again.kill());
+  await shows(again, /half a thought/);
+});

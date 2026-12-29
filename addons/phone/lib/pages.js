@@ -71,7 +71,7 @@ function groupOf({ s }) {
  *  @param {number} cols @param {Look} look */
 function bar(cols, look) {
   const c = new Canvas(cols, 2, look);
-  c.put(0, 1, '─'.repeat(cols), 'line');
+  c.put(0, 1, '─'.repeat(cols), 'up');
   return c;
 }
 
@@ -366,25 +366,25 @@ function headRows({ cols, look, s, tab, files, zh }) {
   const other = (/** @type {string} */ count) => /** @type {Tab} */ (tab === 'chat' ? [`${i.doc}${count}`, 'files'] : [i.chat, 'chat']);
   // every one of them is there with the largest letters too: their words become signs, then only the page you are not on has one, and then the name is cut
   const ways = /** @type {Tab[][]} */ ([[['Chat', 'chat'], [`Files${n}`, 'files']], [[i.chat, 'chat'], [`${i.doc}${n}`, 'files']], [other(n)], [other('')]]);
-  const wide = (/** @type {Tab[]} */ tabs) => 2 + tabs.reduce((w, [words]) => w + width(words) + 4, 0);
-  const zhW = zh === null ? 0 : 5;
+  const wide = (/** @type {Tab[]} */ tabs) => tabs.reduce((w, [words]) => w + width(words) + 4, 0);
+  // two columns between any two of them, and at the edge
+  const zhW = zh === null ? 0 : 4;
   const left = (/** @type {Tab[]} */ tabs) => cols - 5 - zhW - wide(tabs) - 7 - 3;
   const tabs = ways.find((t) => left(t) >= Math.min(NAME, width(s.name))) || ways[ways.length - 1];
   let right = cols - 5;
-  if (zh !== null) { c.put(right - 3, 0, '中', zh ? 'teal' : 'dim', { b: true }); c.hit(right - 4, 0, 5, 2, 'chinese'); right -= zhW; }
-  // the two pages are one control, on a ground of its own, and the one you are on stands out of it
+  if (zh !== null) { c.put(right - 2, 0, '中', zh ? 'teal' : 'dim', { b: true }); c.hit(right - 4, 0, 5, 2, 'chinese'); right -= zhW; }
+  // the two pages are one control, as high as the row, and the one you are on is that end of it
   let x = right - wide(tabs);
   const start = x;
-  x = c.put(x, 0, round[0], 'card');
-  for (const [words, id] of tabs) {
+  tabs.forEach(([words, id], k) => {
     const on = tab === id;
     const from = x;
-    x = c.put(x, 0, on ? round[0] : ' ', 'line', { bg: 'card' });
-    x = c.put(x, 0, ` ${words} `, on ? 'white' : 'soft', { bg: on ? 'line' : 'card', b: on });
-    x = c.put(x, 0, on ? round[1] : ' ', 'line', { bg: 'card' });
+    const ground = on ? 'line' : 'card';
+    x = k === 0 ? c.put(x, 0, round[0], ground) : c.put(x, 0, on ? round[0] : ' ', 'line', { bg: 'card' });
+    x = c.put(x, 0, ` ${words} `, on ? 'white' : 'soft', { bg: ground, b: on });
+    x = k === tabs.length - 1 ? c.put(x, 0, round[1], ground) : c.put(x, 0, on ? round[1] : ' ', 'line', { bg: 'card' });
     c.hit(from, 0, x - from, 2, `tab:${id}`);
-  }
-  c.put(x, 0, round[1], 'card');
+  });
   // what it does is a dot before its name, as of someone who is there or not; how long already is in the menu
   const tight = left(tabs) < Math.min(8, width(s.name));
   c.put(5, 0, sign ? i[sign] : '●', sign ? colour : 'line');

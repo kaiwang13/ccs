@@ -104,6 +104,7 @@ as it was written, with the reason under it, and **中文** asks again.
 | Hold, and drag sideways | back, or to the files |
 | `shift tab` | the next mode |
 | `/` `^C` `esc` | commands; stop the agent; back |
+| `^Z` | leave ccs from wherever you are: your sessions go on, and what is written is kept; on the agent's own screen, back from there |
 
 Sideways swipes, long presses and pinching are Termius's own. In a terminal that sends no taps the arrows and Tab go from one thing to the
 next, and Enter does it.
