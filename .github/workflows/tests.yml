@@ -20,7 +20,7 @@ jobs:
       matrix:
         # The integration tests take twenty minutes one after another, so a few machines have a part each: Node gives each part every
         # so many files of them. `rest` is with whom the unit and golden tests are. GitHub is often short of Macs, and a job that gets
-        # none in a quarter of an hour is cancelled: two are asked for, and not four.
+        # none in a quarter of an hour is cancelled: two are asked for, and not four, and rerun.yml asks again.
         include:
           - { os: ubuntu-latest, part: rest, rest: true }
           - { os: ubuntu-latest, part: 1/3 }

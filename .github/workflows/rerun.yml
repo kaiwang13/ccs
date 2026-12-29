@@ -1,0 +1,51 @@
+name: rerun
+
+# GitHub is often short of Macs. A job that gets no machine in a quarter of an hour is cancelled before its first step, and its run
+# counts as failed though nothing was tested. This asks again for the jobs that got none, up to three times.
+#
+# A run is left alone when anything in it really failed, when somebody cancelled it (the run is then "cancelled", not "failure"), and
+# when there is a newer one for the same branch, which needs the Macs more. After the fourth attempt: gh run rerun ID --failed
+#
+# GitHub reads this file from main, whichever branch the run was for. Nothing of that run is checked out or executed here.
+
+on:
+  workflow_run:
+    workflows: [tests, release]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ask again for the machines that did not come
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq '
+            .jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
+            | (if .conclusion == "cancelled" and (.steps | length) == 0 then "no machine" else "failed" end) + ": " + .name')
+          echo "$jobs"
+          if [ -z "$jobs" ] || grep -qv '^no machine: ' <<< "$jobs"; then
+            echo "not only for want of a machine: left alone"
+            exit 0
+          fi
+          newest=$(gh api -X GET "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs" -f branch="$BRANCH" -f event="$EVENT" -f per_page=1 \
+            --jq '.workflow_runs[0].id')
+          if [ "$newest" != "$RUN" ]; then
+            echo "there is a newer run, $newest: left alone"
+            exit 0
+          fi
+          gh run rerun "$RUN" --failed
+          echo "asked again, attempt $((ATTEMPT + 1)) of 4"
