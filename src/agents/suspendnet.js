@@ -30,6 +30,7 @@ class SuspendNet extends EventEmitter {
     this.bannerSeen = false;
     this.sigcontSent = false;
     this.suspended = false;
+    /** The session has been told that the agent is suspended, and not yet that it runs again. */ this.told = false;
     this.stuckTimer = null;
     this.unconfirmedTimer = null;
   }
@@ -37,6 +38,7 @@ class SuspendNet extends EventEmitter {
   /** Taking over from a controller that went away with the agent suspended: what it knew is known here too. */
   assumeSuspended() {
     this.suspended = true;
+    this.told = true;
     this.rawSeen = true;
     this.bannerSeen = true;
     this.sigcontSent = true;
@@ -58,8 +60,10 @@ class SuspendNet extends EventEmitter {
       this.sigcontSent = false;
       this._clear('stuckTimer');
       this._clear('unconfirmedTimer');
-      if (this.suspended) {
+      // `told` outlasts `suspended`, which a child that has the terminal for a while ends: the agent runs again when it is back itself
+      if (this.suspended || (this.told && l.fgIsChild)) {
         this.suspended = false;
+        this.told = false;
         this.emit('lifecycle', 'RUNNING');
         this.notice('RESUMED', 'Claude UI resumed; its repaint duplicates the transcript', 'info');
       }
@@ -86,6 +90,7 @@ class SuspendNet extends EventEmitter {
     if (!this.rawSeen || !l.icanon || this.tracker.alt) return;
     if (this.bannerSeen && !this.sigcontSent) {
       this.suspended = true;
+      this.told = true;
       this.sigcontSent = true;
       this._clear('unconfirmedTimer');
       this.emit('lifecycle', 'SUSPENDED');

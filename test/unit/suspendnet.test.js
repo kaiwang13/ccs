@@ -111,3 +111,28 @@ test('cooked at startup (before Claude enters raw mode) is COOKED but never a su
   assert.equal(s.n.gate, 'COOKED');
   assert.deepEqual([s.signals, s.notices], [[], []]);
 });
+
+test('that a suspended agent runs again is said, too, when a child has had the terminal in between', () => {
+  const s = setup();
+  s.n.onLflag(s.raw);
+  s.n.onText('has been suspended');
+  s.n.onLflag(s.cooked);
+  s.n.onLflag({ ...s.cooked, fgIsChild: false });
+  s.n.onLflag({ ...s.raw, fgIsChild: false });
+  assert.deepEqual(s.lifecycle, ['SUSPENDED'], 'an editor in raw mode is not the agent');
+  s.n.onLflag(s.raw);
+  s.n.onLflag({ ...s.raw, echo: true });
+  assert.deepEqual(s.lifecycle, ['SUSPENDED', 'RUNNING']);
+  assert.equal(s.n.gate, 'OPEN');
+});
+
+test('taking over a session left suspended: it runs again once the agent has the terminal in raw mode, whoever had it before, and that is said once', () => {
+  for (const first of [null, 'cooked', 'nobody']) {
+    const s = setup();
+    s.n.assumeSuspended();
+    if (first === 'cooked') s.n.onLflag(s.cooked);
+    if (first === 'nobody') s.n.onLflag({ ...s.cooked, fgIsChild: false });
+    s.n.onLflag(s.raw);
+    assert.deepEqual([s.lifecycle, s.n.gate, s.signals], [['RUNNING'], 'OPEN', []], String(first));
+  }
+});
