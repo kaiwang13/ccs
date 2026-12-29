@@ -18,10 +18,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        # The integration tests take twenty minutes one after another, so a few machines have a part each: Node gives each part
-        # every so many files of them. `rest` is everything else.
-        part: [rest, 1/3, 2/3, 3/3]
+        # The integration tests take twenty minutes one after another, so a few machines have a part each: Node gives each part every
+        # so many files of them. `rest` is with whom the unit and golden tests are. GitHub is often short of Macs, and a job that gets
+        # none in a quarter of an hour is cancelled: two are asked for, and not four.
+        include:
+          - { os: ubuntu-latest, part: rest, rest: true }
+          - { os: ubuntu-latest, part: 1/3 }
+          - { os: ubuntu-latest, part: 2/3 }
+          - { os: ubuntu-latest, part: 3/3 }
+          - { os: macos-latest, part: 1/2, rest: true }
+          - { os: macos-latest, part: 2/2 }
     name: test (${{ matrix.os }}, ${{ matrix.part }})
     runs-on: ${{ matrix.os }}
     steps:
@@ -50,7 +56,7 @@ jobs:
 
       # CCS_TEST_JOBS: how many test files at a time, which a machine with more cores than GitHub's can be told (tools/local-ci.sh).
       - name: unit tests
-        if: matrix.part == 'rest'
+        if: matrix.rest
         run: node --test --test-concurrency=${CCS_TEST_JOBS:-2} "test/unit/**/*.test.js"
 
       # Separate steps, not one command, so that a failure in one does not obscure whether the others passed.
@@ -61,5 +67,5 @@ jobs:
       # Terminal-rendering differentials: any change here is a rendering regression, never new
       # coverage. Kept as its own step so a golden diff is unmistakable in the run summary.
       - name: golden tests
-        if: matrix.part == 'rest'
+        if: matrix.rest
         run: node --test --test-concurrency=${CCS_TEST_JOBS:-2} "test/golden/**/*.test.js"
