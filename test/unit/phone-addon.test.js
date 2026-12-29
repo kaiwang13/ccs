@@ -900,3 +900,45 @@ test('how long it has worked is since its turn began, whatever began that', () =
   assert.equal(at(['prompt', 14400], ['text', 14390], ['text', 7], ['text', 2]), '7m');                                    // or by nobody knows what
   assert.equal(at(['prompt', 0]), '');
 });
+
+test('two taps on a message, however slow, never put it in the box; yours has no Quote, and an answer\'s is there for a tap of its own', async () => {
+  const talk = () => {
+    const t = new Talk('/x');
+    t.take([{ kind: 'text', key: 'a', text: Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n\n') }, { kind: 'prompt', key: 'b', text: 'commit it, then run the hot update' }, { kind: 'text', key: 'c', text: 'It is done, and all of it is well.' }]);
+    return t;
+  };
+  for (const [what, words] of /** @type {[string, RegExp][]} */ ([['yours', /commit it, then/], ['an answer', /It is done, and/]])) {
+    for (let x = 4; x < 58; x += 3) {
+      const a = opened({ talk: talk() });
+      const act = a.app.does.bind(a.app);
+      a.app.act = async (/** @type {string} */ v) => act(v);
+      a.draw();
+      const y = a.app.view.rows.findIndex((r) => words.test(plain(r))) + 1;
+      a.app.gone = [];
+      a.app.mouse({ b: 0, x, y, up: false });
+      a.draw();
+      a.app.gone = [];                                    // as when the page has been there for long enough
+      a.app.tapped.at -= 900;
+      a.app.mouse({ b: 0, x, y, up: false });
+      await wait(1);
+      assert.equal(a.app.draft().text(), '', `${what}, column ${x}`);
+      a.stop();
+    }
+  }
+  const b = opened({ talk: talk() });
+  const act = b.app.does.bind(b.app);
+  b.app.act = async (/** @type {string} */ v) => act(v);
+  const o = /** @type {any} */ (b.app.open);
+  const mine = o.talk.pieces.find((/** @type {any} */ p) => p.kind === 'you');
+  o.talk.chosen = mine.n;
+  b.draw();
+  const acts = () => b.app.view.rows.flatMap((r) => r.hits.map((h) => h.act));
+  assert.ok(acts().includes(`copy:${mine.n}`) && !acts().includes(`quote:${mine.n}`));
+  o.talk.chosen = o.talk.pieces[o.talk.pieces.length - 1].n;
+  b.draw();
+  b.app.gone = [];
+  b.app.mouse(b.at(/Quote/));
+  await wait(1);
+  assert.match(b.app.draft().text(), /^> It is done/);
+  b.stop();
+});

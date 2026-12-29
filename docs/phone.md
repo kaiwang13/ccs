@@ -40,7 +40,8 @@ read further up the box gives way to one line, which says how much is new and le
   written in this one is kept.
 - The button in the box sends, and does nothing else. You can write to the agent while it works. What is seldom wanted is in the menu: stopping
   its work, commands, short replies and the mode; `/` has the commands at once, and `^C` stops it.
-- A tap on a message, yours or the agent's, has **Copy**, **Quote**, **Code** when there is some, and Chinese or the original under it.
+- A tap on a message has its buttons under it: **Copy**, and Chinese or the original; for an answer **Quote** as well, and **Code** when
+  there is some.
 - A file that an answer names has a line with **Preview**.
 - What you send is there at once, and says so until the agent has read it. What you have written and not sent is kept, and when the
   connection is lost the next one goes on in the same session, with it.
@@ -97,7 +98,7 @@ A swipe only scrolls, a tap does what is written where you tap, and what does so
 | | |
 |---|---|
 | Swipe | scroll |
-| Tap a message | copy or quote it, or see the original |
+| Tap a message | copy it, see the original, or quote an answer |
 | Double tap | translate what you wrote, or else the conversation or the file |
 | `tab` | take the grey suggestion |
 | `esc` | back |

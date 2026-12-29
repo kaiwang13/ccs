@@ -34,6 +34,8 @@ const NOTE_MS = 6000;
 const FRAME_MS = 40;
 /** How long something has to have been there to be tapped: a button that has just come under a finger was not what it was for. */
 const THERE_MS = 600;
+/** So long after a tap that has a message's buttons come, another in the same place is not for the one that came there. */
+const SPOT_MS = 1200;
 /** The time to undo what a single tap sends, in steps that are shown. */
 const UNDO = { steps: 3, ms: 900 };
 /** What the gestures and keys do, for the page that says so. @type {[string, string][]} */
@@ -156,6 +158,7 @@ class App {
     /** Pages that something other than you changed, with when: what was there before. @type {{rows: import('./look').Row[], until: number}[]} */ this.gone = [];
     this.handAt = 0;
     /** When what the agent asks came up, and when it was told to stop. */ this.askedAt = 0;
+    /** The tap that had a message's buttons come. */ this.tapped = { x: 0, y: 0, at: 0, act: '' };
     /** What a key was pressed for once. */ this.asking = { act: '', at: 0 };
     /** @type {P.Page & {places?: Map<string, [number, number]>}} */ this.view = { rows: [], cursor: null, maxScroll: 0 };
     /** @type {Record<string, ReturnType<typeof setTimeout>|undefined>} */ this.timers = {};
@@ -1039,7 +1042,7 @@ class App {
       this.draft().insert(`${this.draft().text() ? ' ' : ''}About ${about}: `);
       return this.draw();
     }
-    const piece = /^(?:piece|steps|whole|mine|copy|zh|quote|code)$/.test(verb) ? o.talk.piece(Number(arg)) : null;
+    const piece = /^(?:piece|steps|whole|copy|zh|quote|code)$/.test(verb) ? o.talk.piece(Number(arg)) : null;
     if (piece) return this.actOnPiece(verb, piece);
     if (o.busy) return undefined;
     try { await this.actOnSession(verb, arg, o); } catch (e) { this.say(/** @type {any} */ (e).message || String(e)); }
@@ -1302,7 +1305,11 @@ class App {
     if (act) {
       // a page that changed by itself a moment ago may have moved another button there
       const same = (/** @type {{rows: import('./look').Row[], until: number}} */ g) => g.until <= now - THERE_MS || touched(g.rows, m.x - 1, m.y - 1) === act;
-      return this.gone.every(same) ? void this.act(act) : undefined;
+      const { x, y, at, act: before } = this.tapped;
+      if (act !== before && now - at < SPOT_MS && Math.abs(m.x - x) <= 3 && Math.abs(m.y - y) <= 1) return undefined;
+      if (!this.gone.every(same)) return undefined;
+      if (act.startsWith('piece:')) this.tapped = { x: m.x, y: m.y, at: now, act };
+      return void this.act(act);
     }
     if (this.focus) { this.focus = null; this.draw(); }
     return undefined;
