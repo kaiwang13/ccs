@@ -61,7 +61,8 @@ test('REFUSE: PROTO, BELOW_FLOOR (with need), --shrink floor 40, TOO_SHORT, NEST
 
 test('REFUSE BLOCKED when the session json never appeared', { timeout: 60000 }, async (t) => {
   const e = await startTestSession(t, { fakeArgs: ['--slow-session-json', '60000'], config: { start: { sessionJsonSlowMs: 1000 } }, supervisorTimers: { startingSlowMs: 500 } });
-  await waitFor(() => e.s.session.lifecycle === 'BLOCKED', { timeoutMs: 5000, what: 'BLOCKED' });
+  // The server's own word for it: the controller says BLOCKED first, and the server, which refuses, hears of it a moment later.
+  await waitFor(async () => (await e.status()).lifecycle === 'BLOCKED', { timeoutMs: 5000, what: 'BLOCKED' });
   assert.equal((await hello(e.sockPath, {})).code, 'BLOCKED');
 });
 

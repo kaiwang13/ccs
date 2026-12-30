@@ -50,7 +50,8 @@ test('INPUT rejects malformed arguments with BAD_ARGS', { timeout: 60000 }, asyn
 
 test('INPUT honours the gates: a setup screen refuses it (control never carries --allow-setup)', { timeout: 60000 }, async (t) => {
   const e = await startTestSession(t, { fakeArgs: ['--trust'] });
-  await waitFor(() => e.s.session.lifecycle === 'SETUP_GATED', { timeoutMs: 6000, what: 'trust gate' });
+  // The server's own word for it: the controller knows first, and the server, which refuses, hears of it a moment later.
+  await waitFor(async () => (await e.status()).lifecycle === 'SETUP_GATED', { timeoutMs: 6000, what: 'trust gate' });
   const k = await e.control();
   const r = await k.request('INPUT', { key: '1' });
   assert.deepEqual([r.ok, r.error], [false, 'SETUP']);
