@@ -55,6 +55,43 @@ test('new --no-attach → ls → stop → restart → rm refuses while running �
   assert.deepEqual(await lsJson(ctx), []);
 });
 
+test('rm takes several names, or a pattern or --all, which it asks about; what runs is never removed', { timeout: 120000 }, async (t) => {
+  const { spawnInTerminal } = require('../helpers/ptyterm.js');
+  const ctx = makeCcsEnv(t);
+  for (const name of ['wm-a', 'wm-b', 'wm-on', 'x1', 'x2', 'last']) assert.equal((await runCcs(ctx, ['new', name, '--no-attach'])).code, 0);
+  await Promise.all(['wm-a', 'wm-b', 'x1', 'x2', 'last'].map((name) => runCcs(ctx, ['stop', name])));
+  const names = async () => (await lsJson(ctx)).map((/** @type {any} */ r) => r.name).sort();
+
+  const typo = await runCcs(ctx, ['rm', 'x1', 'nosuch']);
+  assert.equal(typo.code, 2);
+  assert.match(typo.stderr, /no session matches 'nosuch'[^]*nothing was removed/);
+  const some = await runCcs(ctx, ['rm', 'x1', 'wm-on', 'x2']);
+  assert.equal(some.code, 1, 'one of them runs');
+  assert.match(some.stderr, /'wm-on' is running/);
+  assert.deepEqual(await names(), ['last', 'wm-a', 'wm-b', 'wm-on']);
+
+  const unsure = await runCcs(ctx, ['rm', '--match', '^wm']);   // there is no one to ask here
+  assert.equal(unsure.code, 1);
+  assert.match(unsure.stdout, /wm-a[^]*wm-b/);
+  assert.match(unsure.stderr, /1 that runs stays: wm-on[^]*add --yes to remove these 2 sessions/);
+  assert.equal((await names()).length, 4);
+  for (const [answer, left] of /** @type {[string, string[]][]} */ ([['n\r', ['last', 'wm-a', 'wm-b', 'wm-on']], ['\x04', ['last', 'wm-a', 'wm-b', 'wm-on']], ['y\r', ['last', 'wm-on']]])) {
+    const term = spawnInTerminal({ file: process.execPath, args: [require('node:path').join(__dirname, '../../bin/ccs.js'), 'rm', '--match', '^wm'], env: ctx.env, cwd: ctx.work });
+    t.after(() => term.kill());
+    await term.waitText(/Remove these 2 sessions from ccs\? The conversations are kept\. \[y\/N\]/);
+    term.write(answer);
+    await term.exited;
+    assert.deepEqual(await names(), left, JSON.stringify(answer));
+  }
+
+  const all = await runCcs(ctx, ['rm', '--all', '--yes']);
+  assert.equal(all.code, 0, all.stderr);
+  assert.deepEqual(await names(), ['wm-on']);
+  assert.match((await runCcs(ctx, ['rm', '--match', 'nothing', '--yes'])).stdout, /no stopped session matches/);
+  for (const bad of [[], ['--all', 'x1'], ['--all', '--match', 'x'], ['--match', '('], ['--match']]) assert.equal((await runCcs(ctx, ['rm', ...bad])).code, 2, bad.join(' '));
+  assert.deepEqual(await names(), ['wm-on']);
+});
+
 test('default names: opaque ccs-<id6> without hidepid; --name-from-cwd prints the exposure note', async (t) => {
   const ctx = makeCcsEnv(t);
   const hidepid = !require('../../src/common/platform/index.js').argvVisibleToOthers();

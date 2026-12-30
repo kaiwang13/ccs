@@ -51,7 +51,7 @@ exec /absolute/path/to/node /absolute/path/to/ccs/bin/ccs.js "$@"
 | `ccs reload NAME` / `ccs reload --all` | Replace a running session's server by this version's; the agent does not stop (`src/sessiond/takeover.js`), and attached terminals' clients give way to this version's (`src/common/release.js`, nmux's `successor.rs`). A failure leaves the session under the old one: see `log/<id>/sessiond.log` |
 | (by itself) | After another release is installed, ccsd moves running sessions to it (`src/ccsd/follow.js`): `follow.*` in `log/ccsd/ccsd.log`, what came of it in `locks/follow.json`; `update.follow: false` turns it off, `ccs reload --all` does it now and starts over |
 | `ccs font` | Whether this terminal's font has the icons of the bar's buttons; kept in `~/.local/state/ccs/fonts.json` |
-| `ccs rm NAME` | Remove a stopped session from ccs (the agent's own transcript/thread is kept) |
+| `ccs rm NAME…\|--match RE\|--all [--yes]` | Remove stopped sessions from ccs (the agent's own transcript/thread is kept). `--match '^wm'` and `--all` list them and ask first |
 | `ccs doctor --lite` | Health checks — includes Codex's (absent Codex is `ok`, never a failure) |
 
 While attached: **Alt+S** goes on in another session, **Ctrl+Z or Ctrl+\\ detaches** (the session keeps running), and **Alt+K**

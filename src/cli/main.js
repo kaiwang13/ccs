@@ -20,7 +20,7 @@ const USAGE = `usage:
   ccs stop NAME|--all
   ccs restart NAME|--all
   ccs reload NAME|--all                 this version of ccs under a running session, whose agent goes on
-  ccs rm NAME
+  ccs rm NAME…|--match RE|--all [--yes]   only sessions that do not run; the conversations are kept
   ccs search PATTERN [NAME…] [--since T] [--until T] [-i] [--json]   in every kept history, ended sessions too
   ccs view NAME [--at T|--row N|--grep RE] [--times]   a session's history in a pager; T: 2026-11-01 14:00, 14:00, yesterday, 2h
   ccs phone [NAME]                      the view made for a phone, which ccs opens there by itself (docs/phone.md)
