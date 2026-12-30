@@ -7,9 +7,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { T, FramedSocket, encodeWrite, decodeData } = require('nmux/internal/wire/proto');
 const procinfo = require('../../src/common/procinfo');
-const { hangupOnMasterClose } = require('../../src/common/platform/index.js');
 const { readRecord, NODE } = require('../helpers/spawn');
-const { startHolder, whenListening } = require('../helpers/holder');
+const { startHolder, whenListening, endAfterClose } = require('../helpers/holder');
 const { waitFor, sleep } = require('../helpers/waitfor');
 
 /** A raw holder-protocol connection that records frames (independent of holderclient.js). @param {string} sockPath */
@@ -144,30 +143,17 @@ test('SIGNAL allows only SIGCONT and SIGTERM (procStart-checked); anything else 
   c.close();
 });
 
-test('CLOSE_MASTER ends claude (EIO/SIGHUP); EXIT is sent; RELEASE ends the holder', { timeout: 60000 }, async (t) => {
+test('CLOSE_MASTER ends claude (EIO/SIGHUP), or a SIGTERM after it does; EXIT is sent; RELEASE ends the holder', { timeout: 60000 }, async (t) => {
   const h = await startHolder(t);
   const c = await rawConn(h.sock);
   const hello = await c.waitControl('H_HELLO');
   c.send({ t: 'ATTACH', fromOffset: 0, pid: process.pid });
   await waitFor(() => /❯/.test(c.text()), { what: 'prompt' });
   c.send({ t: 'CLOSE_MASTER' });
-  if (hangupOnMasterClose) {
-    // Linux: closing the master hangs the slave up, so claude takes SIGHUP and exits by itself --
-    // this is the cheap first step of the stop sequence.
-    const exit = await c.waitControl('EXIT');
-    assert.equal(exit.shuttingDown, false);
-  } else {
-    // macOS does not hang the slave up: claude is still running after CLOSE_MASTER, so no EXIT
-    // follows from it alone and the stop sequence must escalate to SIGTERM. Assert exactly that --
-    // the agent survives the close, then the next step ends it -- rather than waiting for an EXIT
-    // this platform will not produce.
-    await sleep(1000);
-    assert.equal(c.controls.filter((m) => m.t === 'EXIT').length, 0, 'macOS: CLOSE_MASTER alone leaves claude running');
-    assert.equal(procinfo.procState(hello.claude.pid), 'alive');
-    process.kill(hello.claude.pid, 'SIGTERM');
-    const exit = await c.waitControl('EXIT', undefined, 20000);
-    assert.equal(exit.shuttingDown, false);
-  }
+  // On Linux the close alone has to do it: nothing is signalled there, and the EXIT must come.
+  await endAfterClose(hello.claude.pid, () => c.controls.some((m) => m.t === 'EXIT'));
+  const exit = await c.waitControl('EXIT', undefined, 20000);
+  assert.equal(exit.shuttingDown, false);
   c.send({ t: 'RELEASE' });
   assert.equal(await h.exited, 0);
 });
@@ -198,10 +184,7 @@ test('finish() closes pty.sock synchronously: connections raced in right after R
   c.send({ t: 'ATTACH', fromOffset: 0, pid: process.pid });
   await waitFor(() => /❯/.test(c.text()), { what: 'prompt' });
   c.send({ t: 'CLOSE_MASTER' });
-  // macOS needs the escalation; see the CLOSE_MASTER test above for why. Give the fake a moment
-  // first: closing the master and signalling in the same tick can arrive while it is still finishing
-  // its probe round, and the point of this test is the post-RELEASE race, not that one.
-  if (!hangupOnMasterClose) { await sleep(1000); process.kill(hello3.claude.pid, 'SIGTERM'); }
+  await endAfterClose(hello3.claude.pid, () => c.controls.some((m) => m.t === 'EXIT'));
   await c.waitControl('EXIT', undefined, 20000);
   /** Dials one fresh raw connection to h.sock; resolves once it errors or closes, reporting whether H_HELLO ever arrived. */
   const attempt = () => new Promise((resolve) => {

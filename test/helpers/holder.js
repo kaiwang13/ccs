@@ -5,7 +5,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { makeTempRoot } = require('./tmp');
 const { makeSessionSpec, ROOT, NODE } = require('./spawn');
-const { waitFor } = require('./waitfor');
+const { waitFor, sleep } = require('./waitfor');
+const { hangupOnMasterClose } = require('../../src/common/platform/index.js');
 
 const HOLDER = require.resolve('nmux/internal/holder/main');
 
@@ -40,4 +41,17 @@ function whenListening(connect) {
   }, { timeoutMs: 5000, what: 'the holder to listen' });
 }
 
-module.exports = { startHolder, whenListening };
+/**
+ * Ends claude after its terminal was closed, the way the stop sequence does. Linux hangs it up, and it ends by itself.
+ * macOS as a rule does not: it runs on and needs the SIGTERM. Now and then it ends by itself there too, and then there is
+ * nobody left to signal.
+ * @param {number} pid @param {() => boolean} ended  whether its EXIT has arrived
+ */
+async function endAfterClose(pid, ended) {
+  if (hangupOnMasterClose) return;
+  for (const until = Date.now() + 1000; Date.now() < until && !ended();) await sleep(25);
+  if (ended()) return;
+  try { process.kill(pid, 'SIGTERM'); } catch (e) { if (/** @type {any} */ (e).code !== 'ESRCH') throw e; }   // it has ended, and its EXIT is on the way
+}
+
+module.exports = { startHolder, whenListening, endAfterClose };

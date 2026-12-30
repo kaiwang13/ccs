@@ -2,10 +2,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { connectHolder } = require('nmux/internal/server/session/holderclient');
-const { startHolder, whenListening } = require('../helpers/holder');
+const { startHolder, whenListening, endAfterClose } = require('../helpers/holder');
 const { readRecord } = require('../helpers/spawn');
 const { waitFor, onceEvent, sleep } = require('../helpers/waitfor');
-const { hangupOnMasterClose } = require('../../src/common/platform/index.js');
 
 test('connectHolder resolves with hello; events are held until attach(); data offsets are contiguous', { timeout: 60000 }, async (t) => {
   const h = await startHolder(t);
@@ -60,12 +59,12 @@ test('queryFwd/queryReply round trip; signal; closeMaster → exit; a second cli
   await waitFor(() => readRecord(h.tmp, 'hold01').cprReplies.includes('\x1b[3;4R'), { what: 'reply delivered' });
   hc.signal('SIGCONT');
   await waitFor(() => readRecord(h.tmp, 'hold01').signals.some((/** @type {any} */ s) => s.sig === 'SIGCONT'), { what: 'SIGCONT' });
+  // Whether the close ends claude or it takes a SIGTERM as well, an EXIT must arrive. It is listened for before the close.
+  let ended = false;
+  const exit = onceEvent(hc, 'exit', 20000).then((v) => { ended = true; return v; });
   hc.closeMaster();
-  // macOS does not hang the pty slave up on master close, so claude keeps running and no EXIT
-  // follows from closeMaster alone: the stop sequence escalates to SIGTERM. Linux needs only the
-  // close. Either way an EXIT must arrive, which is what this asserts.
-  if (!hangupOnMasterClose) { await sleep(1000); process.kill(hc.hello.child.pid, 'SIGTERM'); }
-  const e = await onceEvent(hc, 'exit', 20000);
+  await endAfterClose(hc.hello.child.pid, () => ended);
+  const e = await exit;
   assert.equal(e.t, 'EXIT');
   hc.release();
   await onceEvent(hc, 'close', 5000);
