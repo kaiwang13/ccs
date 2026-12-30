@@ -12,6 +12,8 @@ const { ClaudeWatch } = require('../claude/watch.js');
 const { matchSetup } = require('../claude/screens.js');
 const { resumeArgvFor } = require('../sessiond/spec.js');
 
+/** How often, a scan apart, the conversations are asked which of them a new message is in. */
+const FOLLOW_LOOKS = 5;
 const DEFAULT_TIMERS = Object.freeze({ startingSlowMs: 10000, setupScanMs: 1000, setupConfirmScans: 2, claudeWatchMs: 1000 });
 /** R11(c): shown by the MCP OAuth flow too, so never enough on its own to call a screen a login screen */
 const WEAK_LOGIN_STRINGS = ["Browser didn't open"];
@@ -58,6 +60,8 @@ class AgentController {
      * @type {Set<string>}
      */
     this.ackedNotices = new Set();
+    /** The last message on the screen of an agent that has changed its conversation without a word, since when, and how often that was looked into. */
+    this.sent = { row: '', at: 0, looks: 0 };
     /** a stop is under way, so this agent's exit is not news */
     this.stopping = false;
     /** exits that were one client leaving */
@@ -217,6 +221,31 @@ class AgentController {
     }, delay);
   }
 
+  /**
+   * An agent with no status file is asked for nothing: when another message is the last on its screen, and stays so for two scans,
+   * its conversations say which of them has it. @param {string} screen
+   */
+  _follow(screen) {
+    const s = this.session;
+    const id = this.lastSessionId;
+    if (!this.agent.followSessionId || !this.agent.sentOn || !id) return;
+    const row = this.agent.sentOn(screen);
+    if (!row) return;
+    const { sent } = this;
+    if (row !== sent.row) { this.sent = { row, at: Date.now(), looks: 0 }; return; }
+    if (sent.looks >= FOLLOW_LOOKS) return;                                              // what it was sent is written down by then
+    sent.looks += 1;
+    const { followSessionId } = this.agent;
+    Promise.resolve().then(() => followSessionId({ paths: this.paths, cwd: this.spec.claude.cwd, id, row, seenAt: sent.at })).catch(() => id).then((now) => {
+      if (s.exited || s.disposed || this.sent !== sent || this.lastSessionId !== id || now === id) return;
+      sent.looks = FOLLOW_LOOKS;
+      this.lastSessionId = now;
+      this.log.info('discovery.moved', { from: id, to: now });
+      this._publish();
+      s.saveState(true);
+    });
+  }
+
   _armStartTimers() {
     const s = this.session;
     this._clearTimer('slow');
@@ -259,6 +288,7 @@ class AgentController {
     if (!['STARTING', 'STARTING_SLOW', 'RUNNING', 'SETUP_GATED', 'BLOCKED'].includes(s.lifecycle)) return;
     const screen = await s.screen();
     if (s.disposed || s.exited || this.stopping) return;                               // it can all change while the screen is on its way
+    this._follow(screen);
     /** @type {'trust'|'login'|'onboarding'|'ack'|null} */
     let kind = this.agent.matchSetup ? this.agent.matchSetup(screen) : matchSetup(screen, this.gateScreens);
     if (kind === 'login' && s.lifecycle === 'RUNNING' && this.observed && this.observed.status === 'busy') kind = null;

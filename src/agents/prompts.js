@@ -94,6 +94,42 @@ function parseCodexPrompt(lines) {
   return { question: found.question, detail, options, at };
 }
 
+/** What is under one of Codex's lists that wait for a choice. */
+const CODEX_LIST_RE = /^\s*(?:press )?enter (?:select|to confirm)\b.*\besc\b/i;
+const CODEX_CHOICE_RE = /^\s?([›❯>]| )\s*(\d)\.\s+(\S.*?)\s*$/;
+
+/**
+ * A list that a command of Codex's asks with (`/new`: where the new conversation should run): it is in place of the input, at the
+ * end of the screen, its question right above it. What an answer is about is in a column beside it. @param {string[]} lines
+ * @returns {{question: string, detail: string[], options: string[], abouts: string[], at: number}|null}
+ */
+function parseCodexList(lines) {
+  const foot = lines.findLastIndex((l) => CODEX_LIST_RE.test(l));
+  if (foot < 0 || foot < lines.length - 2) return null;
+  let top = foot - 1;
+  while (top >= 0 && !/^\s?[›❯> ]\s*1\.\s/.test(lines[top])) top--;
+  if (top < 1 || foot - top > 30 || !/\?\s*$/.test(lines[top - 1])) return null;
+  /** @type {string[]} */ const options = [];
+  /** @type {string[]} */ const abouts = [];
+  let at = -1;
+  let column = Infinity;
+  for (const line of lines.slice(top, foot)) {
+    const m = CODEX_CHOICE_RE.exec(line);
+    if (m && Number(m[2]) === options.length + 1) {
+      if (m[1] !== ' ') at = options.length;
+      const [label, ...about] = m[3].split(/\s{2,}/);
+      if (about.length) column = line.indexOf(about[0], line.indexOf(label) + label.length);
+      options.push(label);
+      abouts.push(about.join(' '));
+    } else if (/^\s{4,}\S/.test(line) && options.length) {          // either goes on below
+      const [more, about] = [line.slice(0, column).trim(), line.slice(column).trim()];
+      if (more) options[options.length - 1] += ` ${more}`;
+      if (about) abouts[abouts.length - 1] += ` ${about}`;
+    } else return null;
+  }
+  return at < 0 ? null : { question: lines[top - 1].trim(), detail: [], options, abouts, at };
+}
+
 /** Codex's approval question among the last 30 rows, if one is showing. @param {string[]} lines @returns {{question: string}|null} */
 function detectCodexPrompt(lines) {
   for (let i = lines.length - 1; i >= Math.max(0, lines.length - 30); i--) {
@@ -139,4 +175,4 @@ function inputBox(text, { sign, ruled, coloured }) {
   return { typed, quiet: all };
 }
 
-module.exports = { inputBox, parseClaudePrompt, parseCodexPrompt, detectCodexPrompt, TYPED_OPTION_RE };
+module.exports = { inputBox, parseClaudePrompt, parseCodexPrompt, parseCodexList, detectCodexPrompt, TYPED_OPTION_RE };

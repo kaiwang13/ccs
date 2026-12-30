@@ -106,6 +106,8 @@ function rowOf(marks, cols, indent, look) {
 
 /** A rule, with or without a name in it. @param {string} s */
 const ruled = (s) => (s.match(/[─━═╌┄▔▁]/g) || []).length > s.length * 0.6;
+/** A picture made of dots, as Codex has its sign on an empty page: folded or cut it is only noise. @param {string} s */
+const dotted = (s) => { const n = (s.match(/[\u2801-\u28ff]/g) || []).length; return n > 3 && n > s.replace(/[\s\u2800]/g, '').length * 0.6; };
 /** What the rest of a folded row goes under: the text after a bullet, a number, or a prompt. */
 const LEAD = /^\s*(?:(?:[●•·○◦⎿❯›>✻✳✽*-]|\d{1,2}[.)])\s+)*/;
 
@@ -115,6 +117,13 @@ function screenRows(text, cols, look) {
   let style = PLAIN;
   const lines = text.replace(/\n$/, '').split('\n').map((line) => { const m = marksOf(line, style); style = m.style; return m.marks; });
   while (lines.length > 1 && !lines[lines.length - 1].length) lines.pop();   // what is empty at the end is not worth the room
+  // a picture wider than the phone is left out whole
+  for (let from = 0; from < lines.length; from++) {
+    let to = from;
+    while (to < lines.length && dotted(lines[to].map((c) => c.ch).join(''))) to++;
+    if (to > from && lines.slice(from, to).some((l) => l.length > cols)) lines.splice(from, to - from);
+    else from = Math.max(from, to - 1);
+  }
   for (let marks of lines) {
     const s = marks.map((c) => c.ch).join('');
     if (marks.length > cols && /^\s*[│┃].*[│┃]$/.test(s)) marks = marksOf('', PLAIN).marks.concat(marks.slice(0, -1));   // the right side of a box

@@ -171,6 +171,42 @@ test('Codex discovery uses Unix launch time and finds a delayed first prompt wit
   assert.equal(s.sup.agent.t.discovery, null, 'stop polling after the correct thread is known');
 });
 
+test('Codex goes on in another conversation after /new: ccs has that one once a message is in it, and never one that is not surely it', async (t) => {
+  const { DatabaseSync } = require('node:sqlite');
+  const s = setup(t, { agent: 'codex', recover: false, initialState: { lastSessionId: 'first' } });
+  t.after(() => s.sup.dispose());
+  s.sup.agent.paths.codexStateDb = path.join(s.dir, 'state_5.sqlite');
+  const db = new DatabaseSync(s.sup.agent.paths.codexStateDb);
+  t.after(() => db.close());
+  db.exec('CREATE TABLE threads (id TEXT, rollout_path TEXT, cwd TEXT, updated_at_ms INTEGER, archived INTEGER, source TEXT)');
+  const told = (/** @type {string} */ id, /** @type {string} */ text, ago = 0) => {
+    const file = path.join(s.dir, `${id}.jsonl`);
+    if (!fs.existsSync(file)) db.prepare('INSERT INTO threads VALUES (?, ?, ?, ?, 0, ?)').run(id, file, s.dir, Date.now(), 'cli');
+    fs.appendFileSync(file, `${JSON.stringify({ timestamp: new Date(Date.now() - ago).toISOString(), type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage', id: `${id}${text}`, content: [{ type: 'text', text }] } } })}\n`);
+  };
+  const screen = (/** @type {string[]} */ ...rows) => s.holders[0].data(RESET(30) + [...rows, '› Ask Codex to do anything'].join('\r\n'));
+  const saved = () => JSON.parse(fs.readFileSync(s.sup.spec.stateFile, 'utf8')).lastSessionId;
+  // what is asked of the database takes real time
+  const scans = async (/** @type {number} */ n) => { for (let i = 0; i < n; i++) { await s.tickAndSettle(1000); await new Promise((r) => setTimeout(r, 60)); } };
+  told('first', 'one');
+  told('neighbour', 'something else');
+  await s.sup.start();
+  screen('› one', '• ANSWER(one)');
+  await scans(4);
+  assert.equal(s.sup.agent.lastSessionId, 'first');
+  screen('  >_ OpenAI Codex');                                                   // /new: nothing has been said in it yet
+  await scans(3);
+  assert.equal(s.sup.agent.lastSessionId, 'first');
+  told('yesterday', 'two', 24 * 3600 * 1000);                                    // the same words, but not now
+  screen('  >_ OpenAI Codex', '› two');
+  await scans(3);
+  assert.equal(s.sup.agent.lastSessionId, 'first');
+  told('second', 'two');
+  await scans(3);
+  assert.equal(s.sup.agent.lastSessionId, 'second');
+  assert.equal(saved(), 'second', 'a restart goes on with it');
+});
+
 test('Codex discovery keeps polling after a long login wait and stops on disposal', async (t) => {
   const s = setup(t, { agent: 'codex' });
   t.after(() => s.sup.dispose());

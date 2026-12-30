@@ -16,7 +16,7 @@ const { createRegistry } = require('../common/registry.js');
 const { parseClaudeRecord, claudeQueued, claudeFiles, findClaudeTranscript } = require('../agents/transcript/claude.js');
 const { parseCodexRecord, codexTurn, codexFiles, codexRollouts } = require('../agents/transcript/codex.js');
 const { TranscriptTail } = require('../agents/transcript/tail.js');
-const { parseClaudePrompt, parseCodexPrompt, inputBox, TYPED_OPTION_RE } = require('../agents/prompts.js');
+const { parseClaudePrompt, parseCodexPrompt, parseCodexList, inputBox, TYPED_OPTION_RE } = require('../agents/prompts.js');
 const { getAgent } = require('../agents/index.js');
 const { suppressExperimentalSqliteWarning } = require('../common/warnings.js');
 const { zoneOf } = require('../cli/history.js');
@@ -251,7 +251,8 @@ async function modeOf(session, { label = 'addon' } = {}) {
  * it is for, say), and the answers a key gives, each with what it says of it. With `terminal` it can only be answered there:
  * it takes more than one answer, or the agent's answers have no keys. An answer with `typed` goes on to ask for text.
  * @typedef {{key: string, label: string, about: string, typed: boolean}} Choice
- * @typedef {{question: string, detail: string[], options: Choice[], terminal: boolean}} Question
+ * `leaves`: it is one you came to with a command, and can go back from without an answer.
+ * @typedef {{question: string, detail: string[], options: Choice[], terminal: boolean, leaves?: boolean}} Question
  * @param {{sock: string, agent?: string}} session @param {{label?: string}} [o] @returns {Promise<Question|null>}
  */
 async function question(session, { label = 'addon' } = {}) {
@@ -259,6 +260,8 @@ async function question(session, { label = 'addon' } = {}) {
   if (!r.ok) return null;
   if (session.agent === 'codex') {
     const c = parseCodexPrompt(r.data.lines);
+    const list = c ? null : parseCodexList(r.data.lines);
+    if (list) return { question: list.question, detail: [], options: list.options.map((label, i) => ({ key: String(i + 1), label, about: list.abouts[i], typed: false })), terminal: false, leaves: true };
     if (!c) return null;
     const options = c.options.map((label, i) => ({ key: String(i + 1), label, about: '', typed: false }));
     return { question: c.question, detail: c.detail, options, terminal: options.length < 2 || c.at < 0 };
@@ -301,7 +304,7 @@ async function answer(session, asked, key, { label = 'addon' } = {}) {
   const to = asked.options.findIndex((o) => o.key === key);
   const where = async () => {
     const r = await controlRequest(session.sock, 'PEEK', { lines: 50 }, { timeoutMs: 2000, label });
-    const c = r.ok ? parseCodexPrompt(r.data.lines) : null;
+    const c = r.ok ? parseCodexPrompt(r.data.lines) || parseCodexList(r.data.lines) : null;
     if (!c || c.question !== asked.question || c.options.join('\n') !== asked.options.map((o) => o.label).join('\n')) throw changed();
     return c.at;
   };
@@ -317,6 +320,14 @@ async function answer(session, asked, key, { label = 'addon' } = {}) {
     }
   }
   await input(session, { key: 'enter' }, label);
+}
+
+/** Goes back from a question that a command brought, if it is still the one there: Esc at any other time stops the agent's work.
+ * @param {{sock: string, agent?: string}} session @param {Question} asked @param {{label?: string}} [o] */
+async function leave(session, asked, { label = 'addon' } = {}) {
+  const now = await question(session, { label });
+  if (!now || !asked.leaves || JSON.stringify(now) !== JSON.stringify(asked)) throw new Error('the question has changed: look again');
+  await input(session, { key: 'esc' }, label);
 }
 
 /** What reads an agent's records: for Claude, what you said while it was at work too. @param {{agent: string}} session @returns {(r: any) => import('../agents/transcript/events').TEvent[]} */
@@ -553,6 +564,9 @@ function lastSaying(session, what, { env = process.env } = {}) {
 /** What the agent is asked so often that a button does it. @param {{agent: string}} session */
 const commandsOf = (session) => getAgent(session.agent).commands;
 
+/** Whether that is a command to begin another conversation. @param {{agent: string}} session @param {string} text */
+const beginsAnew = (session, text) => getAgent(session.agent).anew.includes(text.trim().split(/\s/)[0]);
+
 /** Whether an agent says when it waits for an answer; of one that does not, what is on its screen says so. @param {{agent: string}} session */
 const saysItWaits = (session) => getAgent(session.agent).capabilities.liveStatus;
 
@@ -705,4 +719,4 @@ function useProxy(setting) {
 }
 
 module.exports = { addonConfig, stateDir, currentSession, insert, editDraft, turns, useProxy, sessions, look, start, say, interrupt,
-  nextMode, modeOf, hasMode, saysItWaits, question, answer, Conversation, lastSaid, lastSaying, commandsOf, addonOn, ccs, clock, translator, screen, draftOf, suggestionOf, press, attachArgv, noSqliteWarning: suppressExperimentalSqliteWarning, ui };
+  nextMode, modeOf, hasMode, saysItWaits, question, answer, leave, Conversation, lastSaid, lastSaying, commandsOf, beginsAnew, addonOn, ccs, clock, translator, screen, draftOf, suggestionOf, press, attachArgv, noSqliteWarning: suppressExperimentalSqliteWarning, ui };

@@ -88,6 +88,7 @@ module.exports = {
   input: { sign: '›', ruled: false, coloured: true, suggests: false },   // what it says there while it is empty is dim
   commands: [{ name: 'Continue', say: 'continue' }, { name: 'Change the model', say: '/model', screen: true },
     { name: 'Compact it', say: '/compact' }, { name: 'New conversation', say: '/new' }],
+  anew: ['/new', '/clear'],
   resolveBin: (paths, config) => resolveCodexBin(paths, config),
   extraArgsAllow: (config) => config.codex.extraArgsAllow,
   buildLaunch,
@@ -121,6 +122,14 @@ module.exports = {
   discoverSessionId: async ({ paths, cwd, launchedAtMs }) => {
     const t = await runNfsOp({ kind: 'findThreadByCwd', args: [{ codexStateDb: paths.codexStateDb }, { cwd, createdAfterMs: launchedAtMs }] }, DISCOVERY_TIMEOUT_MS);
     return t ? t.id : null;
+  },
+  /** What says on its screen which conversation it is in, '' when nothing does. */
+  sentOn: (screen) => require('../codex/which.js').sentOn(screen),
+  /** The conversation it is in, once that has been on its screen since `seenAt`: `id` still, unless it is surely another.
+   *  @param {{paths: any, cwd: string, id: string, row: string, seenAt: number}} a */
+  followSessionId: async ({ paths, cwd, id, row, seenAt }) => {
+    const all = await runNfsOp({ kind: 'lastPrompts', args: [{ codexStateDb: paths.codexStateDb }, { cwd, id }] }, DISCOVERY_TIMEOUT_MS);
+    return require('../codex/which.js').whichThread(all, { id, row, seenAt });
   },
   /** Whether a --resume id names a real Codex thread: looked up directly in Codex's own thread
    *  database. threads.js degrades to null on any surprise (missing db, drifted schema), so a

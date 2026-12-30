@@ -423,7 +423,7 @@ function questionPanel(cols, rows, look, q) {
     const last = c.h;
     /** @type {Pill[]} */
     const list = [...(wide ? [/** @type {Pill} */ ([i.term, q.terminal ? 'Answer on its screen' : 'My own answer', 'indigo', 'screen'])] : []),
-      ...(no ? [/** @type {Pill} */ ([i.edit, 'No, and say why', 'soft', 'refuse'])] : []), ['', 'Later', 'dim', 'later']];
+      ...(no ? [/** @type {Pill} */ ([i.edit, 'No, and say why', 'soft', 'refuse'])] : []), ...(q.leaves ? [/** @type {Pill} */ (['', 'Go back', 'soft', 'leave'])] : []), ['', 'Later', 'dim', 'later']];
     if (air) y += 1;
     c.grow(Math.max(last, y + 1));
     pills(c, y, list, { above: air ? 1 : 0 });

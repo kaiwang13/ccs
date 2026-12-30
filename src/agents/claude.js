@@ -45,6 +45,7 @@ module.exports = {
   /** What is asked of it so often that a phone has a button for it; `screen`: it answers with a menu on its screen. */
   commands: [{ name: 'Continue', say: 'continue' }, { name: 'Change the model', say: '/model', screen: true },
     { name: 'Compact it', say: '/compact' }, { name: 'New conversation', say: '/clear' }],
+  anew: ['/clear', '/reset', '/new'],
   resolveBin: (paths, config) => resolveClaudeBin(paths, config),
   extraArgsAllow: (config) => config.claude.extraArgsAllow,
   buildLaunch: (ctx) => buildLaunch(ctx),

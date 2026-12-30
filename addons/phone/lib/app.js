@@ -497,7 +497,7 @@ class App {
     this.keepDraft();
     const s = await sdk.look(o.s, { env: this.env });
     // Claude says when it waits for an answer; an agent that does not is asked for what is on its screen
-    const asks = s && s.live && !s.ended && (s.state === 'needs' || s.state === 'running' || (s.state === 'working' && !sdk.saysItWaits(s)));
+    const asks = s && s.live && !s.ended && (s.state === 'needs' || s.state === 'running' || !sdk.saysItWaits(s));
     const q = asks ? await sdk.question(s, LABEL).catch(() => null) : null;
     const free = s && s.live && !s.ended && !q && s.state !== 'working';
     const suggested = !free ? null : this.draft().text() ? o.suggested : await sdk.suggestionOf(s, LABEL).catch(() => null);
@@ -1126,6 +1126,7 @@ class App {
       if (!c) return;
       await this.alone(o.s);
       await busy(() => sdk.say(o.s, c.say, LABEL));
+      if (sdk.beginsAnew(o.s, c.say)) return this.anew(o);
       if (c.screen) { await new Promise((r) => setTimeout(r, 500)); await this.showScreen(); return; }
       this.say(`Sent ${c.say}`);
     } else if (verb === 'typed') {
@@ -1134,8 +1135,9 @@ class App {
       if (!text) return;
       await this.alone(o.s);
       await busy(() => sdk.say(o.s, text, LABEL));
+      if (sdk.beginsAnew(o.s, text)) return this.anew(o);
       o.talk.sending(text);
-      if (text.startsWith('/')) { await new Promise((r) => setTimeout(r, 500)); await this.showScreen(); return; }
+      if (text.startsWith('/')) { if (!await this.asksNow(o, 500)) await this.showScreen(); return; }
     } else if (verb === 'short') {
       const text = this.replies()[Number(arg)];
       if (o.s.state === 'starting') throw new Error('It is still starting: send it in a moment');
@@ -1149,8 +1151,13 @@ class App {
       o.question = null;
       o.talk.add('note', `You answered “${choice.label}” to: ${q.detail[1] || q.question}`);
       if (verb === 'refuse') o.hint = 'Say what to do instead';
+      if (o.anew) this.begun(o);
       o.up = 0;
       this.draw();
+    } else if (verb === 'leave' && o.question) {
+      const q = o.question;
+      await busy(() => sdk.leave(o.s, q, LABEL));
+      Object.assign(o, { question: null, anew: false });
     } else if (verb === 'start') { await busy(() => sdk.start(o.s, { env: this.env })); }
     else if (verb === 'send') await this.send();
     else if (verb === 'restart' || verb === 'kill' || verb === 'remove') {
@@ -1164,6 +1171,29 @@ class App {
       if (verb === 'remove') { this.items.delete(o.s.id); this.all = this.all.filter((s) => s.id !== o.s.id); this.home(); return; }
     }
     await this.readSession();
+  }
+
+  /** Whether a command that was just sent asks something, which it has a moment for. @param {Open} o @param {number} ms */
+  async asksNow(o, ms) {
+    for (const until = Date.now() + ms; this.open === o && Date.now() < until;) {
+      await new Promise((r) => setTimeout(r, 150));
+      await this.readSession();
+      if (o.question) return true;
+    }
+    return false;
+  }
+
+  /** Another conversation begins, once it is said where when the agent asks that. @param {Open} o */
+  async anew(o) {
+    o.anew = true;
+    if (!await this.asksNow(o, 1200) && this.open === o) this.begun(o);
+  }
+
+  /** What was said stays to be read until there is something new to read. @param {Open} o */
+  begun(o) {
+    Object.assign(o, { anew: false, up: 0 });
+    o.talk.add('note', 'A new conversation begins with your next message');
+    this.draw();
   }
 
   /**
@@ -1450,7 +1480,13 @@ class App {
       return this.draw();
     }
     if (this.help) return undefined;
-    if (o.sheet === 'commands' && o.typed) { o.typed.insert(line); return this.draw(); }
+    if (o.sheet === 'commands' && o.typed) {
+      o.typed.insert(line);
+      // no command has a second slash: it is a path, as Termius types that of a picture it has uploaded
+      const said = o.typed.text();
+      if (/^\/[^\s/]+\//.test(said)) { Object.assign(o, { sheet: null, typed: null }); this.draft().insert(said); }
+      return this.draw();
+    }
     if (o.sheet) return undefined;
     const q = o.question;
     if (q && o.tab === 'chat') {

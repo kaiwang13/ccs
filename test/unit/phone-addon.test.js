@@ -144,6 +144,9 @@ test('a question shows what it is about, and every word of each answer; its butt
   const p = chat({ s: session('s', 'needs'), question: CHOICE });
   assert.equal(tap(p, /It is not\./), 'answer:2');
   assert.equal(tap(p, /My own answer/), 'screen');
+  const left = chat({ question: { ...CHOICE, leaves: true } });
+  assert.ok(left.rows.flatMap((r) => r.hits.map((h) => h.act)).includes('leave'), 'one that a command brought can be left');
+  assert.ok(!chat({ question: CHOICE }).rows.flatMap((r) => r.hits.map((h) => h.act)).includes('leave'));
   const only = chat({ question: { ...CHOICE, terminal: true } });
   assert.equal(tap(only, /Answer on its screen/), 'screen');
   assert.ok(!only.rows.some((r) => r.hits.some((h) => h.act.startsWith('answer:'))));
@@ -349,6 +352,14 @@ test('an agent\'s screen is folded at words, under where a row began, its rules 
   for (const k of row.cells.filter((x) => x.ch.trim())) assert.ok(contrast(/** @type {any} */ (k.fg.split(';').map(Number)), /** @type {any} */ (k.bg.split(';').map(Number))) >= 4, JSON.stringify(k));
   const none = { fg: null, bg: null, bold: false, italic: false, line: false, turned: false };
   assert.deepEqual(marksOf('\x1b[1;4;31mx\x1b[22;24;39my', none).marks.map((m) => [m.ch, m.style.bold, m.style.line, !!m.style.fg]), [['x', true, true, true], ['y', false, false, false]]);
+});
+
+test('a picture made of dots that is wider than the phone is left out whole, and one that fits, or a spinner, stays', () => {
+  const rows = (/** @type {string} */ s, /** @type {number} */ cols) => lines(screenRows(s, cols, LOOK));
+  const sign = [`${' '.repeat(30)}⣀⣤⣤⣤⣀⣀`, `${' '.repeat(25)}⣠⣶⣿⣿⣿⣿⣿⣿⣿⣿⣦⣤⣤⣤⣤`, `${' '.repeat(28)}⠙⠛⠛⠛`].join('\n');
+  assert.deepEqual(rows(`Codex\n${sign}\n› Ask Codex`, 36), ['Codex', '› Ask Codex']);
+  assert.equal(rows(`Codex\n${sign}\n› Ask Codex`, 60).length, 5);
+  assert.equal(rows(`⠹ Working on what you asked for, with ${'words '.repeat(6)}`, 36).length > 1, true);
 });
 
 test('rows that only moved are scrolled there, and the terminal then has what the page has', () => {
@@ -572,6 +583,22 @@ test('a slash finds a command by its name, and one that has no button is sent as
   assert.deepEqual(a.app.commandList().map((t) => [t[1], t[4]]), [['Send /compzz', 'typed']]);
   a.app.key('escape');
   assert.equal(/** @type {any} */ (a.app.open).sheet, null);
+  a.stop();
+});
+
+test('a path is for the box, whether it comes at once or a character at a time; a command stays one', () => {
+  const file = '/tmp/3f1c9f6e-photo.png';
+  for (const parts of [[`${file} `], [...file]]) {
+    const a = opened();
+    for (const part of parts) a.app.text(part);
+    assert.equal(/** @type {any} */ (a.app.open).sheet, null);
+    assert.equal(a.app.draft().text().trim(), file);
+    a.stop();
+  }
+  const a = opened();
+  for (const ch of '/model a/b') a.app.text(ch);
+  assert.equal(/** @type {any} */ (a.app.open).sheet, 'commands');
+  assert.equal(a.app.draft().text(), '');
   a.stop();
 });
 

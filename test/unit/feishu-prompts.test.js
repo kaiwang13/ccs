@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { inputBox, parseClaudePrompt, parseCodexPrompt, detectCodexPrompt } = require('../../src/agents/prompts.js');
+const { inputBox, parseClaudePrompt, parseCodexPrompt, parseCodexList, detectCodexPrompt } = require('../../src/agents/prompts.js');
 
 /** What PEEK returns for a screen: non-blank rows, the last 50. @param {string} name */
 function peek(name) {
@@ -83,6 +83,23 @@ test('Codex\'s answers are read with the one that is chosen, with numbers or wit
   assert.deepEqual(parseCodexPrompt(numbered), { question: 'Would you like to run the following command?', detail: ['$ npm test'], options: ['Yes, just this once', 'No, continue without running it'], at: 0 });
   assert.equal(/** @type {any} */ (parseCodexPrompt([...ask, '    Yes, just this once', '    No, continue without running it'])).at, -1);
   assert.equal(parseCodexPrompt(['› hello', 'Yes, it is']), null);
+});
+
+test('a list that a command of Codex\'s asks with is read with what each answer is about, however narrow the screen', () => {
+  const asked = { question: 'Where should the new conversation run?', detail: [], at: 0, options: ['Use current Git worktree', 'Create new Git worktree'],
+    abouts: ['Keep using the current working directory', 'Create a separate checkout of this repository in another directory'] };
+  const before = ['› one', '• ANSWER(one)', '  Worked for <1s • 8:07 AM', '  Where should the new conversation run?'];
+  assert.deepEqual(parseCodexList([...before, '› 1. Use current Git worktree  Keep using the current working directory',
+    '  2. Create new Git worktree   Create a separate checkout of this repository in another directory', '  enter select · esc back']), asked);
+  const narrow = [...before, '› 1. Use current Git      Keep using the current', '     worktree             working directory', '  2. Create new Git       Create a separate checkout',
+    '     worktree             of this repository in', '                          another directory', '  Press enter to confirm or esc to go', '  back'];
+  assert.deepEqual(parseCodexList(narrow), asked);
+  assert.equal(parseCodexList(narrow.map((l) => l.replace('› 1.', '  1.').replace('  2.', '› 2.'))).at, 1);
+  // what Codex says, a list with no question, and one that has been answered and scrolled up are none
+  assert.equal(parseCodexList(['  What next?', '  1. I run the tests.', '  2. I publish it.', '› Ask Codex to do anything']), null);
+  assert.equal(parseCodexList(['  Select Model', '› 1. big  slow', '  2. small  fast', '  enter select · esc back']), null);
+  assert.equal(parseCodexList([...narrow, '› two', '• ANSWER(two)', '› Ask Codex to do anything']), null);
+  assert.equal(parseCodexList([]), null);
 });
 
 test('a numbered list in what Claude says is no dialog, whatever else is on the screen', () => {
