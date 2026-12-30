@@ -62,7 +62,9 @@ read further up the box gives way to one line, which says how much is new and le
 
 A button that has come or moved under your finger by itself is not pressed for a moment.
 
-**Its own screen** is the agent's, folded to the phone's width, for its menus. Everything typed goes to it, with the keys Termius has.
+**Its own screen** is the agent's, folded to the phone's width, for its menus. Everything typed goes to it, with the keys Termius has. The conversation
+is back by itself once the menu of a command is done, or another conversation begins there; what a command only prints stays to be read, and
+**‹** goes back at any time.
 
 ## Files
 

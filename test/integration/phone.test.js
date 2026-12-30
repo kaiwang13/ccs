@@ -182,6 +182,37 @@ test('on the agent\'s own screen keys go to it as they are; from there a termina
   await shows(phone, /Message Claude/);
 });
 
+test('a command leaves you in the conversation: with its menu done, or another begun, the agent\'s own screen gives way to it', { timeout: 90000 }, async (t) => {
+  const { desk, phone } = await setup(t);
+  await tap(phone, /desk/);
+  await shows(phone, /Message Claude/);
+  phone.write('/clear');                                       // all of it at once, as a keyboard with suggestions sends it
+  await shows(phone, /\/clear/);
+  await tap(phone, /↑/);
+  await desk.waitText(/RECEIVED: \/clear/, 10000);
+  await shows(phone, /A new conversation begins with your next message/);
+  assert.doesNotMatch(await text(phone), /not read yet/);      // it is no message
+
+  await tap(phone, /⋮/);
+  await tap(phone, /Its own screen/);
+  await shows(phone, /its own screen/);
+  phone.write('/ask\r');
+  await shows(phone, /Do you want to proceed\?/);
+  assert.match(await text(phone), /its own screen/);           // its menu is there to be used
+  phone.write('2');
+  await desk.waitText(/ANSWER: 2/, 10000);
+  await shows(phone, /Message Claude/);
+
+  await tap(phone, /⋮/);
+  await tap(phone, /Its own screen/);
+  await shows(phone, /its own screen/);
+  for (const key of ['/', 'c', 'l', 'x', '\x7f', 'e', 'a', 'r']) phone.write(key);
+  await shows(phone, /❯ .*\/clear/);
+  phone.write('\r');
+  await shows(phone, /Message Claude/);
+  await shows(phone, /A new conversation begins with your next message/);
+});
+
 test('sessions are begun, stopped at a second tap, and started again', { timeout: 120000 }, async (t) => {
   const { ctx, phone } = await setup(t);
   const state = async (/** @type {string} */ name) => (JSON.parse((await runCcs(ctx, ['ls', '--json'])).stdout).find((/** @type {any} */ r) => r.name === name) || {}).lifecycle;

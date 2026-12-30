@@ -107,7 +107,7 @@ process.stdin.on('data', (data) => {
     if (asking) {
       if (b < 0x31 || b > 0x33) continue;
       asking = false;
-      out(`\x1b[2J\x1b[HANSWER: ${ch}\r\n❯ `);
+      out(`\x1b[2J\x1b[HANSWER: ${ch}\r\n${RULE}\r\n❯ `);                          // its input is back, under its rule
       writeSessionJson('idle');
     } else if (opts.frame) {
       const said = b === 0x0d ? `RECEIVED: ${line}\r\n` : '';

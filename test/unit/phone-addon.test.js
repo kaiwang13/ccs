@@ -586,6 +586,36 @@ test('a slash finds a command by its name, and one that has no button is sent as
   a.stop();
 });
 
+test('the agent\'s own screen gives way only when a command\'s menu is done, not to what is only written or printed there', () => {
+  const free = '• done\n\n› \x1b[2mAsk Codex to do anything\x1b[0m\n';
+  const menu = '  Select Model\n› 1. big\n  2. small\n  enter select · esc back\n';
+  const on = (/** @type {object} */ more = {}) => {
+    const a = opened({ screen: free, line: '', ran: false, menu: false, rest: 0, ...more });
+    const o = /** @type {any} */ (a.app.open);
+    o.s = { ...o.s, agent: 'codex' };
+    return { ...a, o, done: (/** @type {string[]} */ ...screens) => screens.map((s) => a.app.menuDone(o, s)) };
+  };
+  const ran = on({ ran: true });
+  assert.deepEqual(ran.done(free, menu, menu, free, free), [false, false, false, false, true], 'and it is seen twice that it is');
+  ran.stop();
+  const prints = on({ ran: true });
+  assert.deepEqual(prints.done('› /pwd\n', free, free, free), [false, false, false, false]);
+  prints.stop();
+  const looks = on();
+  assert.deepEqual(looks.done(menu, free, free), [false, false, false], 'no command was run');
+
+  assert.equal(looks.app.entered(looks.o, '/new\r'), '/new');
+  assert.equal(looks.app.entered(looks.o, '\x1b[200~/clear\x1b[201~'), null);
+  assert.equal(looks.app.entered(looks.o, '\r'), '/clear');
+  for (const key of ['h', 'i', 'x', '\x7f']) assert.equal(looks.app.entered(looks.o, key), null);
+  assert.equal(looks.app.entered(looks.o, '\r'), 'hi');
+  looks.app.entered(looks.o, '/cl');
+  looks.app.entered(looks.o, '\t');                                           // the agent completes it: its screen has the rest
+  looks.o.screen = '› /clear\n';
+  assert.equal(looks.app.entered(looks.o, '\r'), '/clear');
+  looks.stop();
+});
+
 test('a path is for the box, whether it comes at once or a character at a time; a command stays one', () => {
   const file = '/tmp/3f1c9f6e-photo.png';
   for (const parts of [[`${file} `], [...file]]) {

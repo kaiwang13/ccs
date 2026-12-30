@@ -89,6 +89,7 @@ module.exports = {
   commands: [{ name: 'Continue', say: 'continue' }, { name: 'Change the model', say: '/model', screen: true },
     { name: 'Compact it', say: '/compact' }, { name: 'New conversation', say: '/new' }],
   anew: ['/new', '/clear'],
+  refuses: /'\/\w+' is disabled while a task is in progress/,
   resolveBin: (paths, config) => resolveCodexBin(paths, config),
   extraArgsAllow: (config) => config.codex.extraArgsAllow,
   buildLaunch,

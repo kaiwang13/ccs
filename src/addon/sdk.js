@@ -564,6 +564,23 @@ function lastSaying(session, what, { env = process.env } = {}) {
 /** What the agent is asked so often that a button does it. @param {{agent: string}} session */
 const commandsOf = (session) => getAgent(session.agent).commands;
 
+/** Whether a message is a command: one word after a slash, and what it is given. A path has another slash. @param {string} text */
+const isCommand = (text) => /^\/[a-z][\w:.-]*(?:[ \t][^\n]*)?$/i.test(text.trim());
+
+/** Whether an agent at work says that it does not take such a command now. @param {{sock: string, agent: string}} session @param {{label?: string}} [o] */
+async function refused(session, { label = 'addon' } = {}) {
+  const { refuses } = getAgent(session.agent);
+  const seen = refuses ? await controlRequest(session.sock, 'PEEK', { lines: 14 }, { timeoutMs: 2000, label }) : null;
+  return !!(refuses && seen && seen.ok && refuses.test(seen.data.lines.join('\n')));
+}
+
+/** What is typed in the agent's input on a screen of it, as `screen` gives that: '' when it is empty, null when something else is in its place.
+ * @param {{agent: string}} session @param {string} text */
+function typedOn(session, text) {
+  const box = inputBox(text, getAgent(session.agent).input);
+  return box && box.typed;
+}
+
 /** Whether that is a command to begin another conversation. @param {{agent: string}} session @param {string} text */
 const beginsAnew = (session, text) => getAgent(session.agent).anew.includes(text.trim().split(/\s/)[0]);
 
@@ -719,4 +736,4 @@ function useProxy(setting) {
 }
 
 module.exports = { addonConfig, stateDir, currentSession, insert, editDraft, turns, useProxy, sessions, look, start, say, interrupt,
-  nextMode, modeOf, hasMode, saysItWaits, question, answer, leave, Conversation, lastSaid, lastSaying, commandsOf, beginsAnew, addonOn, ccs, clock, translator, screen, draftOf, suggestionOf, press, attachArgv, noSqliteWarning: suppressExperimentalSqliteWarning, ui };
+  nextMode, modeOf, hasMode, saysItWaits, question, answer, leave, Conversation, lastSaid, lastSaying, commandsOf, beginsAnew, isCommand, refused, typedOn, addonOn, ccs, clock, translator, screen, draftOf, suggestionOf, press, attachArgv, noSqliteWarning: suppressExperimentalSqliteWarning, ui };

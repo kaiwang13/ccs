@@ -74,9 +74,10 @@ const TOUCHED = /^(?:libghostty|termius)\b/i;
  *           an open file; `zh`: it is read in Chinese; `bare`: with nothing at its foot */
 /** @typedef {{s: Session, conv: sdk.Conversation, talk: Talk, files: Files, up: number, was: number, news: number, question: Question|null, busy: boolean, mode: string|null,
  *             tab: string, from: string, opened: string[], shown: Map<string, Shown>, dir: any, find: Draft, hits: string[]|null, fileScroll: number, fileSel: string|null,
- *             sheet: string|null, sheetScroll: number, typed: Draft|null, screen: string|null, hint: string|null, pillsFrom: number, pillsNext: number, promptAt: number, lastAt: number, read: boolean, turned?: boolean, free?: boolean, suggested?: string|null, turned?: {zh: string, en: string}}} Open
+ *             sheet: string|null, sheetScroll: number, typed: Draft|null, screen: string|null, line: string, ran: boolean, menu: boolean, rest: number, anew: boolean, hint: string|null, pillsFrom: number, pillsNext: number, promptAt: number, lastAt: number, read: boolean, turned?: boolean, free?: boolean, suggested?: string|null, turned?: {zh: string, en: string}}} Open
  *           `tab`: chat, files, or a file's path, which was opened `from` one of these; `up`: how far it is scrolled up, `was` before the end was gone to, and `news`: what
- *           has been said since; `turned`: what is written, as it was and in English; `free`: the agent waits for what you say; `suggested`: what the agent suggests to say next; `typed`: what a command is looked for with; `screen`: what is on the agent's, while that is shown */
+ *           has been said since; `turned`: what is written, as it was and in English; `free`: the agent waits for what you say; `suggested`: what the agent suggests to say next; `typed`: what a command is looked for with; `screen`: what is on the agent's, while that is shown, `line` what was
+ *           typed there, `ran` a command, which brought a `menu`, and `rest` how often its input was seen empty since; `anew`: another conversation is to begin */
 
 /** The first line of a text, as a list shows it: without what lays it out. @param {string} s */
 const oneLine = (s) => (s.split('\n').find((l) => l.trim() && !/^\s*(?:```|\|?[-:| ]+\|?$)/.test(l)) || '').replace(/^[\s#>*-]+|[*`_]{1,3}(?=\S)|(?<=\S)[*`_]{1,3}/g, '').trim();
@@ -520,7 +521,9 @@ class App {
     const o = this.open;
     if (!o || this.lent || o.screen === null) return;
     const text = await sdk.screen(o.s, SCREEN_ROWS, LABEL);
-    if (this.open !== o || o.screen === null || o.screen === text) return;
+    if (this.open !== o || o.screen === null) return;
+    if (this.menuDone(o, text)) { this.leaveScreen(o); return; }
+    if (o.screen === text) return;
     o.screen = text;
     this.draw();
   }
@@ -533,6 +536,7 @@ class App {
     o.read = true;
     if (!first && !anew && !events.length && !files.length) return;
     if (anew) { o.talk.clear(); o.files.clear(); o.promptAt = 0; o.lastAt = 0; }
+    if (anew && !first && o.screen !== null) this.leaveScreen(o);   // another conversation has begun there
     this.keepPlace(o, () => o.talk.take(events));
     o.files.take(files, o.s.cwd);
     o.files.name(o.talk.named());
@@ -602,7 +606,7 @@ class App {
     if (known && said && said.key !== known) talk.seen = known;
     this.open = { s, conv: new sdk.Conversation(s, { env: this.env }), talk, files: new Files(), up: 0, was: 0, news: 0, question: null, busy: false,
       mode: sdk.hasMode(s) ? '' : null, tab: 'chat', from: 'files', opened: [], shown: new Map(), dir: null, find: new Draft(), hits: null, fileScroll: 0, fileSel: null, sheet: null, sheetScroll: 0,
-      typed: null, screen: null, hint: null, pillsFrom: 0, pillsNext: 0, promptAt: 0, lastAt: 0, read: false };
+      typed: null, screen: null, line: '', ran: false, menu: false, rest: 0, anew: false, hint: null, pillsFrom: 0, pillsNext: 0, promptAt: 0, lastAt: 0, read: false };
     this.focus = null;
     this.sure = null;
     this.note = '';
@@ -684,15 +688,32 @@ class App {
     this.draw();
   }
 
-  /** The agent's screen. */
-  async showScreen() {
+  /** The agent's screen. @param {boolean} [ran] for a menu, or what it asks there: with that done the conversation is back */
+  async showScreen(ran = false) {
     const o = this.open;
     if (!o) return;
     const text = await sdk.screen(o.s, SCREEN_ROWS, LABEL);
     if (this.open !== o) return;
-    Object.assign(o, { screen: text, up: 0, sheet: null, typed: null });
+    Object.assign(o, { screen: text, up: 0, sheet: null, typed: null, line: '', ran, menu: false, rest: 0 });
     this.draw();
     void this.every('screen', EVERY.screen, () => this.readScreen());
+  }
+
+  /** The conversation, in place of the agent's own screen. @param {Open} o */
+  leaveScreen(o) {
+    this.stop('screen');
+    Object.assign(o, { screen: null, up: 0, ran: false });
+    this.draw();
+  }
+
+  /** Whether what was opened or run on the agent's screen is over: a menu was in place of its input, and that is empty again. What only prints
+   *  something is there to be read. @param {Open} o @param {string} text */
+  menuDone(o, text) {
+    if (!o.ran) return false;
+    const typed = sdk.typedOn(o.s, text);
+    if (typed === null || (typed && !typed.startsWith('/'))) o.menu = true;
+    o.rest = typed === '' ? o.rest + 1 : 0;
+    return o.menu && o.rest > 1;                        // twice, for it may only be drawing
   }
 
   /** Presses keys in the agent, and shows what they did. @param {string} keys */
@@ -700,8 +721,26 @@ class App {
     const o = this.open;
     if (!o || !keys) return;
     o.up = 0;
+    const line = this.entered(o, keys);
+    if (line !== null) Object.assign(o, { ran: sdk.isCommand(line), menu: false, rest: 0 });
+    else if (!o.menu && /^[^\x00-\x1f\x7f]/.test(keys)) o.ran = false;         // something else is being written
     this.pressing = (this.pressing || Promise.resolve()).then(() => sdk.press(o.s, keys, LABEL))   // one after another, as they came
-      .then(() => { setTimeout(() => { void this.readScreen().catch(() => {}); }, 80); }, (e) => this.say(e.message));
+      .then(() => {
+        if (line !== null && sdk.beginsAnew(o.s, line) && this.open === o && o.screen !== null) { this.leaveScreen(o); return this.anew(o); }
+        setTimeout(() => { void this.readScreen().catch(() => {}); }, 80);
+        return undefined;
+      }).catch((e) => this.say(e.message));
+  }
+
+  /** What an Enter among these keys sends, null with none. The keys say it before the screen does; what they do not, it has. @param {Open} o @param {string} keys */
+  entered(o, keys) {
+    for (const ch of keys.replace(/\x1b\[20[01]~/g, '')) {
+      if (ch === '\r') { const line = o.line || sdk.typedOn(o.s, o.screen || '') || ''; o.line = ''; return line.trim(); }
+      if (ch === '\x7f') o.line = [...o.line].slice(0, -1).join('');
+      else if (ch < ' ') { o.line = ''; return null; }   // it was gone about in, or completed, or cleared
+      else o.line += ch;
+    }
+    return null;
   }
 
   /** Lends the terminal to `ccs attach`, which gives it back when it is left. */
@@ -1118,7 +1157,7 @@ class App {
     const busy = async (/** @type {() => Promise<unknown>} */ what) => { o.busy = true; this.draw(); try { return await what(); } finally { o.busy = false; } };
     if (verb !== 'restart' && verb !== 'kill' && verb !== 'remove') o.sheet = null;
     if (verb === 'terminal') await this.terminal();
-    else if (verb === 'screen') { await this.showScreen(); return; }
+    else if (verb === 'screen') { await this.showScreen(!!o.question); return; }
     else if (verb === 'stop') { await sdk.interrupt(o.s, LABEL); this.say('Told it to stop'); }
     else if (verb === 'mode') { o.mode = await sdk.nextMode(o.s, LABEL); this.say(o.mode ? `Its mode is ${o.mode} now` : 'Changed: its screen says to what'); }
     else if (verb === 'cmd') {
@@ -1127,7 +1166,7 @@ class App {
       await this.alone(o.s);
       await busy(() => sdk.say(o.s, c.say, LABEL));
       if (sdk.beginsAnew(o.s, c.say)) return this.anew(o);
-      if (c.screen) { await new Promise((r) => setTimeout(r, 500)); await this.showScreen(); return; }
+      if (c.screen) { await new Promise((r) => setTimeout(r, 500)); await this.showScreen(true); return; }
       this.say(`Sent ${c.say}`);
     } else if (verb === 'typed') {
       const text = o.typed ? o.typed.text().trim() : '';
@@ -1135,9 +1174,8 @@ class App {
       if (!text) return;
       await this.alone(o.s);
       await busy(() => sdk.say(o.s, text, LABEL));
-      if (sdk.beginsAnew(o.s, text)) return this.anew(o);
+      if (text.startsWith('/')) return this.commanded(o, text);
       o.talk.sending(text);
-      if (text.startsWith('/')) { if (!await this.asksNow(o, 500)) await this.showScreen(); return; }
     } else if (verb === 'short') {
       const text = this.replies()[Number(arg)];
       if (o.s.state === 'starting') throw new Error('It is still starting: send it in a moment');
@@ -1183,10 +1221,20 @@ class App {
     return false;
   }
 
+  /** What a command brings: another conversation, a question, or something on the agent's screen. @param {Open} o @param {string} text */
+  async commanded(o, text) {
+    if (sdk.beginsAnew(o.s, text)) return this.anew(o);
+    if (!await this.asksNow(o, 500) && this.open === o) await this.showScreen(true);
+    return undefined;
+  }
+
   /** Another conversation begins, once it is said where when the agent asks that. @param {Open} o */
   async anew(o) {
+    const working = o.s.state === 'working';
     o.anew = true;
-    if (!await this.asksNow(o, 1200) && this.open === o) this.begun(o);
+    if (await this.asksNow(o, 1200) || this.open !== o) return;
+    if (working && await sdk.refused(o.s, LABEL).catch(() => false)) { o.anew = false; this.say('Not while it works: stop it first, with ^C'); return; }
+    this.begun(o);
   }
 
   /** What was said stays to be read until there is something new to read. @param {Open} o */
@@ -1226,11 +1274,9 @@ class App {
       this.drafts.set(o.s.id, d);   // nothing was typed: it is still yours to send
       throw e;
     } finally { o.busy = false; }
+    Object.assign(o, { suggested: null, hint: null, up: 0, pillsFrom: 0 });
+    if (sdk.isCommand(text)) { await this.commanded(o, text); return; }
     o.talk.sending(text);
-    o.suggested = null;
-    o.hint = null;
-    o.up = 0;
-    o.pillsFrom = 0;
   }
 
   /** Puts a text in the phone's clipboard, by its terminal. @param {string} text @param {string} [file] what is copied instead when it is too much */

@@ -4,7 +4,7 @@
 /** @typedef {{liveStatus: boolean, assignableSessionId: boolean, nameInArgv: boolean,
  *             remoteControl: 'per-session'|'daemon'|false, trustGate: boolean, emptyLastRow: boolean}} Capabilities */
 /** @typedef {{id: string, label: string, capabilities: Capabilities, draftKey: string,
- *             mode: {key: string, shown: RegExp, plain: RegExp}|null, commands: {name: string, say: string, screen?: boolean}[], anew: string[],
+ *             mode: {key: string, shown: RegExp, plain: RegExp}|null, commands: {name: string, say: string, screen?: boolean}[], anew: string[], refuses?: RegExp,
  *             recover: {modes: string, nudge: boolean},
  *             input: {sign: string, ruled: boolean, coloured: boolean, suggests: boolean, hint?: RegExp},
  *             resolveBin: Function, buildLaunch: Function, writeSettingsFile: Function,
