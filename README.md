@@ -41,7 +41,7 @@ ccs update         # later: the next release
 
 `ccs doctor --lite` checks the machine and says how to fix what is not right. More under [Install](#install).
 
-**Status: v0.7.1.** Runs on **Linux and macOS** from one codebase, with every OS difference behind one platform seam (see
+**Status: v0.7.2.** Runs on **Linux and macOS** from one codebase, with every OS difference behind one platform seam (see
 [`CLAUDE.md`](CLAUDE.md)), and hosts Claude Code and Codex CLI on the same terms. New in v0.7:
 
 - **One command installs and updates**, and running sessions go on through an update, their agents undisturbed ([Update](#update)).
