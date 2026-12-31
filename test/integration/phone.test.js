@@ -47,8 +47,8 @@ test('by taps: a session is opened, read, written to and answered, and the termi
   phone.write('/ask');
   await shows(phone, /\/ask/);
   phone.write('\r');
-  await shows(phone, /Do you want to proceed\?/);
-  assert.match(await text(phone), /rm -r build/);              // what it is about
+  await shows(phone, /No, and say why/);                       // asked in the conversation: its own screen may have been there first
+  assert.match(await text(phone), /Do you want to proceed\?[^]*rm -r build/);
   await tap(phone, /Yes, and don't ask again/);
   await desk.waitText(/ANSWER: 2/, 10000);
   await shows(phone, /You answered/);
@@ -211,6 +211,21 @@ test('a command leaves you in the conversation: with its menu done, or another b
   phone.write('\r');
   await shows(phone, /Message Claude/);
   await shows(phone, /A new conversation begins with your next message/);
+});
+
+test('a command that asks only after a while is answered by a tap all the same: the agent\'s own screen, shown meanwhile, gives way', { timeout: 90000 }, async (t) => {
+  const { desk, phone } = await setup(t, { claude: { askMs: 4000 } });
+  await tap(phone, /desk/);
+  await shows(phone, /Message Claude/);
+  phone.write('/ask');
+  await shows(phone, /\/ask/);
+  phone.write('\r');
+  await shows(phone, /its own screen/);                        // it may be there that something was put
+  await shows(phone, /No, and say why/);
+  assert.doesNotMatch(await text(phone), /its own screen/);
+  await tap(phone, /Yes, and don't ask again/);
+  await desk.waitText(/ANSWER: 2/, 10000);
+  await shows(phone, /You answered/);
 });
 
 test('sessions are begun, stopped at a second tap, and started again', { timeout: 120000 }, async (t) => {

@@ -11,7 +11,7 @@
 //  - records argv/env/cwd to $HOME/echoclaude-<pid>.json
 //  - the line `/ask` has it ask for a permission as Claude does, and say in its session file that it waits: 1, 2 or 3 answers,
 //    and it prints `ANSWER: <key>`; Esc prints `KEY: 1b`
-//  - options from $HOME/echoclaude.json: {"historyLines": 40, "frame": false}; with `frame` its prompt is a box it draws again
+//  - options from $HOME/echoclaude.json: {"historyLines": 40, "frame": false, "askMs": 0}; it asks `askMs` after `/ask`; with `frame` its prompt is a box it draws again
 //    after every key and every change of size, by moves relative to its cursor, which it leaves on an empty row below, as Claude does
 const fs = require('fs');
 const os = require('os');
@@ -119,7 +119,7 @@ process.stdin.on('data', (data) => {
     } else if (b === 0x0d) {
       out(`\r\nRECEIVED: ${line}\r\n`);
       if (line === '/exit') return quit(0);
-      if (line === '/ask') { line = ''; ask(); continue; }
+      if (line === '/ask') { line = ''; if (opts.askMs) setTimeout(ask, opts.askMs); else ask(); continue; }
       line = '';
       out('❯ ');
     } else if (b === 0x7f || b === 0x08) {

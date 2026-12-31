@@ -616,6 +616,24 @@ test('the agent\'s own screen gives way only when a command\'s menu is done, not
   looks.stop();
 });
 
+test('a question that comes late is brought into the conversation, but not from under who opened the agent\'s screen or uses it', () => {
+  const q = { question: 'Go on?', detail: [], options: [{ key: '1', label: 'Yes', about: '', typed: false }], terminal: false };
+  const asks = (/** @type {object} */ more, /** @type {string} */ keys = '') => {
+    const a = opened({ screen: '', line: '', ran: true, menu: false, rest: 0, brought: true, question: q, ...more });
+    const o = /** @type {any} */ (a.app.open);
+    if (keys) a.app.press(keys);
+    const late = a.app.asksLate(o);
+    a.stop();
+    return late;
+  };
+  assert.equal(asks({}), true);
+  assert.equal(asks({ question: null }), false);
+  assert.equal(asks({ question: { ...q, terminal: true } }), false, 'it is answered on that screen only');
+  assert.equal(asks({ brought: false }), false, 'you opened it');
+  assert.equal(asks({}, '\x1b[B'), false, 'you are choosing there');
+  assert.equal(asks({ screen: null }), false);
+});
+
 test('a path is for the box, whether it comes at once or a character at a time; a command stays one', () => {
   const file = '/tmp/3f1c9f6e-photo.png';
   for (const parts of [[`${file} `], [...file]]) {

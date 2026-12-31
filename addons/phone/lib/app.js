@@ -74,10 +74,11 @@ const TOUCHED = /^(?:libghostty|termius)\b/i;
  *           an open file; `zh`: it is read in Chinese; `bare`: with nothing at its foot */
 /** @typedef {{s: Session, conv: sdk.Conversation, talk: Talk, files: Files, up: number, was: number, news: number, question: Question|null, busy: boolean, mode: string|null,
  *             tab: string, from: string, opened: string[], shown: Map<string, Shown>, dir: any, find: Draft, hits: string[]|null, fileScroll: number, fileSel: string|null,
- *             sheet: string|null, sheetScroll: number, typed: Draft|null, screen: string|null, line: string, ran: boolean, menu: boolean, rest: number, anew: boolean, hint: string|null, pillsFrom: number, pillsNext: number, promptAt: number, lastAt: number, read: boolean, turned?: boolean, free?: boolean, suggested?: string|null, turned?: {zh: string, en: string}}} Open
+ *             sheet: string|null, sheetScroll: number, typed: Draft|null, screen: string|null, line: string, ran: boolean, menu: boolean, rest: number, brought: boolean, anew: boolean, hint: string|null, pillsFrom: number, pillsNext: number, promptAt: number, lastAt: number, read: boolean, turned?: boolean, free?: boolean, suggested?: string|null, turned?: {zh: string, en: string}}} Open
  *           `tab`: chat, files, or a file's path, which was opened `from` one of these; `up`: how far it is scrolled up, `was` before the end was gone to, and `news`: what
  *           has been said since; `turned`: what is written, as it was and in English; `free`: the agent waits for what you say; `suggested`: what the agent suggests to say next; `typed`: what a command is looked for with; `screen`: what is on the agent's, while that is shown, `line` what was
- *           typed there, `ran` a command, which brought a `menu`, and `rest` how often its input was seen empty since; `anew`: another conversation is to begin */
+ *           typed there, `ran` a command, which brought a `menu`, and `rest` how often its input was seen empty since; `brought`: a command
+ *           sent from the conversation led there, and nothing was pressed there yet; `anew`: another conversation is to begin */
 
 /** The first line of a text, as a list shows it: without what lays it out. @param {string} s */
 const oneLine = (s) => (s.split('\n').find((l) => l.trim() && !/^\s*(?:```|\|?[-:| ]+\|?$)/.test(l)) || '').replace(/^[\s#>*-]+|[*`_]{1,3}(?=\S)|(?<=\S)[*`_]{1,3}/g, '').trim();
@@ -513,6 +514,7 @@ class App {
     o.free = !!free;
     o.suggested = suggested;
     if (s.ended && o.screen !== null) { this.stop('screen'); o.screen = null; o.up = 0; }   // it has none any more
+    if (this.asksLate(o)) this.leaveScreen(o);
     this.tell();
     this.draw();
   }
@@ -606,7 +608,7 @@ class App {
     if (known && said && said.key !== known) talk.seen = known;
     this.open = { s, conv: new sdk.Conversation(s, { env: this.env }), talk, files: new Files(), up: 0, was: 0, news: 0, question: null, busy: false,
       mode: sdk.hasMode(s) ? '' : null, tab: 'chat', from: 'files', opened: [], shown: new Map(), dir: null, find: new Draft(), hits: null, fileScroll: 0, fileSel: null, sheet: null, sheetScroll: 0,
-      typed: null, screen: null, line: '', ran: false, menu: false, rest: 0, anew: false, hint: null, pillsFrom: 0, pillsNext: 0, promptAt: 0, lastAt: 0, read: false };
+      typed: null, screen: null, line: '', ran: false, menu: false, rest: 0, brought: false, anew: false, hint: null, pillsFrom: 0, pillsNext: 0, promptAt: 0, lastAt: 0, read: false };
     this.focus = null;
     this.sure = null;
     this.note = '';
@@ -688,13 +690,14 @@ class App {
     this.draw();
   }
 
-  /** The agent's screen. @param {boolean} [ran] for a menu, or what it asks there: with that done the conversation is back */
-  async showScreen(ran = false) {
+  /** The agent's screen. @param {boolean} [ran] for a menu, or what it asks there: with that done the conversation is back
+   *  @param {boolean} [brought] nobody asked for it: it is for what a command may have put there */
+  async showScreen(ran = false, brought = false) {
     const o = this.open;
     if (!o) return;
     const text = await sdk.screen(o.s, SCREEN_ROWS, LABEL);
-    if (this.open !== o) return;
-    Object.assign(o, { screen: text, up: 0, sheet: null, typed: null, line: '', ran, menu: false, rest: 0 });
+    if (this.open !== o || (brought && o.question)) return;
+    Object.assign(o, { screen: text, up: 0, sheet: null, typed: null, line: '', ran, menu: false, rest: 0, brought });
     this.draw();
     void this.every('screen', EVERY.screen, () => this.readScreen());
   }
@@ -702,9 +705,12 @@ class App {
   /** The conversation, in place of the agent's own screen. @param {Open} o */
   leaveScreen(o) {
     this.stop('screen');
-    Object.assign(o, { screen: null, up: 0, ran: false });
+    Object.assign(o, { screen: null, up: 0, ran: false, brought: false });
     this.draw();
   }
+
+  /** Whether a command that led to the agent's screen asks something after all, which a tap answers in the conversation. @param {Open} o */
+  asksLate(o) { return o.screen !== null && o.brought && !!o.question && !o.question.terminal; }
 
   /** Whether what was opened or run on the agent's screen is over: a menu was in place of its input, and that is empty again. What only prints
    *  something is there to be read. @param {Open} o @param {string} text */
@@ -721,6 +727,7 @@ class App {
     const o = this.open;
     if (!o || !keys) return;
     o.up = 0;
+    o.brought = false;
     const line = this.entered(o, keys);
     if (line !== null) Object.assign(o, { ran: sdk.isCommand(line), menu: false, rest: 0 });
     else if (!o.menu && /^[^\x00-\x1f\x7f]/.test(keys)) o.ran = false;         // something else is being written
@@ -1224,7 +1231,7 @@ class App {
   /** What a command brings: another conversation, a question, or something on the agent's screen. @param {Open} o @param {string} text */
   async commanded(o, text) {
     if (sdk.beginsAnew(o.s, text)) return this.anew(o);
-    if (!await this.asksNow(o, 500) && this.open === o) await this.showScreen(true);
+    if (!await this.asksNow(o, 500) && this.open === o) await this.showScreen(true, true);
     return undefined;
   }
 
