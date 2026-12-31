@@ -205,6 +205,57 @@ test('Codex goes on in another conversation after /new: ccs has that one once a 
   await scans(3);
   assert.equal(s.sup.agent.lastSessionId, 'second');
   assert.equal(saved(), 'second', 'a restart goes on with it');
+
+  const says = () => s.sup.agent.attrs().claude;
+  assert.equal(says().fresh, false);
+  screen('  >_ OpenAI Codex');                                                   // /clear, and then the same words again
+  await scans(1);
+  assert.equal(says().fresh, false, 'it may only be drawing');
+  await scans(2);
+  assert.deepEqual([says().sessionId, says().fresh, saved()], ['second', true, 'second'], 'nothing is in it, and there is no other to restart with');
+  await new Promise((r) => setTimeout(r, 5));
+  told('third', 'two');
+  screen('  >_ OpenAI Codex', '› two');
+  await scans(7);
+  assert.deepEqual([says().sessionId, says().fresh, saved()], ['third', false, 'third']);
+  screen('  >_ OpenAI Codex');
+  await scans(3);
+  assert.equal(says().fresh, true);
+  screen('  >_ OpenAI Codex', '› two', '• ANSWER(two)');                         // and back again, with /resume
+  await scans(7);
+  assert.deepEqual([says().sessionId, says().fresh], ['third', false]);
+});
+
+test('Codex cleared before ccs knew any conversation of it: the one on the screen is found all the same', async (t) => {
+  const { DatabaseSync } = require('node:sqlite');
+  const s = setup(t, { agent: 'codex', recover: false });
+  t.after(() => s.sup.dispose());
+  s.sup.agent.paths.codexStateDb = path.join(s.dir, 'state_5.sqlite');
+  const db = new DatabaseSync(s.sup.agent.paths.codexStateDb);
+  t.after(() => db.close());
+  db.exec('CREATE TABLE threads (id TEXT, rollout_path TEXT, cwd TEXT, updated_at_ms INTEGER, archived INTEGER, source TEXT)');
+  const told = (/** @type {string} */ end, /** @type {string} */ text) => {
+    const h = Date.now().toString(16).padStart(12, '0');
+    const id = `${h.slice(0, 8)}-${h.slice(8)}-7000-8000-${end.padStart(12, '0')}`;
+    const file = path.join(s.dir, `${id}.jsonl`);
+    db.prepare('INSERT INTO threads VALUES (?, ?, ?, ?, 0, ?)').run(id, file, s.dir, Date.now(), 'cli');
+    fs.writeFileSync(file, `${JSON.stringify({ timestamp: new Date().toISOString(), type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage', id, content: [{ type: 'text', text }] } } })}\n`);
+    return id;
+  };
+  const screen = (/** @type {string[]} */ ...rows) => s.holders[0].data(RESET(30) + [...rows, '› Ask Codex to do anything'].join('\r\n'));
+  const scans = async (/** @type {number} */ n) => { for (let i = 0; i < n; i++) { await s.tickAndSettle(1000); await new Promise((r) => setTimeout(r, 60)); } };
+  await s.sup.start();
+  told('1', 'hi');
+  await new Promise((r) => setTimeout(r, 5));
+  screen('  >_ OpenAI Codex');
+  await scans(2);
+  await new Promise((r) => setTimeout(r, 5));
+  const second = told('2', 'hi');
+  screen('  >_ OpenAI Codex', '› hi');
+  await scans(4);
+  assert.equal(s.sup.agent.lastSessionId, second);
+  await s.tickAndSettle(120000, 30000);
+  assert.equal(s.sup.agent.lastSessionId, second, 'and is not looked for any more');
 });
 
 test('Codex discovery keeps polling after a long login wait and stops on disposal', async (t) => {

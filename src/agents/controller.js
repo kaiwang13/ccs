@@ -62,6 +62,8 @@ class AgentController {
     this.ackedNotices = new Set();
     /** The last message on the screen of an agent that has changed its conversation without a word, since when, and how often that was looked into. */
     this.sent = { row: '', at: 0, looks: 0 };
+    /** Since when the screen has a conversation with nothing in it, for how many scans in a row, and whether that is `lastSessionId`'s successor still without an id. */
+    this.bare = { at: 0, scans: 0, fresh: false };
     /** a stop is under way, so this agent's exit is not news */
     this.stopping = false;
     /** exits that were one client leaving */
@@ -169,7 +171,7 @@ class AgentController {
     const o = this.observed;
     const s = this.session;
     return { setupKind: this.setupKind, claude: { pid: s.child ? s.child.pid : null, status: o ? o.status : null, waitingFor: o ? o.waitingFor : null,
-      name: s.name, sessionId: this.lastSessionId, bridgeSessionId: this.lastBridgeSessionId } };
+      name: s.name, sessionId: this.lastSessionId, bridgeSessionId: this.lastBridgeSessionId, fresh: this.bare.fresh } };
   }
 
   /** @param {{attention?: boolean}} [o] */
@@ -212,9 +214,9 @@ class AgentController {
     const delay = nextDiscoveryDelayMs(attempt);
     this.t.discovery = this.clock.setTimeout(() => {
       this.t.discovery = null;
-      if (s.exited) return;
+      if (s.exited || this.lastSessionId) return;                                        // _follow may have been first
       Promise.resolve().then(() => this.agent.discoverSessionId({ paths: this.paths, cwd: this.spec.claude.cwd, launchedAtMs: s.launchedAtMs })).catch(() => null).then((id) => {
-        if (s.exited || s.disposed) return;
+        if (s.exited || s.disposed || this.lastSessionId) return;
         if (id) { this.lastSessionId = id; if (this.log) this.log.info('discovery.found', { sessionId: id }); this._publish(); s.saveState(true); return; }
         this._startDiscovery(attempt + 1);
       });
@@ -223,22 +225,36 @@ class AgentController {
 
   /**
    * An agent with no status file is asked for nothing: when another message is the last on its screen, and stays so for two scans,
-   * its conversations say which of them has it. @param {string} screen
+   * its conversations say which of them has it. One with nothing in it has no id yet; until it does, `fresh` says that `lastSessionId`,
+   * which is still what a restart goes on with, is not what is on the screen. @param {string} screen
    */
   _follow(screen) {
     const s = this.session;
     const id = this.lastSessionId;
-    if (!this.agent.followSessionId || !this.agent.sentOn || !id) return;
+    if (!this.agent.followSessionId || !this.agent.sentOn) return;
+    if (this.agent.isBare && this.agent.isBare(screen)) {
+      if (!this.bare.scans) { this.bare.at = Date.now(); this.sent = { row: '', at: 0, looks: 0 }; }
+      this.bare.scans += 1;
+      if (this.bare.scans > 1 && !this.bare.fresh) { this.bare.fresh = true; this.log.info('discovery.fresh', { from: id }); this._publish(); }   // twice, for it may only be drawing
+      return;
+    }
+    this.bare.scans = 0;
     const row = this.agent.sentOn(screen);
     if (!row) return;
     const { sent } = this;
     if (row !== sent.row) { this.sent = { row, at: Date.now(), looks: 0 }; return; }
     if (sent.looks >= FOLLOW_LOOKS) return;                                              // what it was sent is written down by then
     sent.looks += 1;
+    const last = sent.looks === FOLLOW_LOOKS;
     const { followSessionId } = this.agent;
-    Promise.resolve().then(() => followSessionId({ paths: this.paths, cwd: this.spec.claude.cwd, id, row, seenAt: sent.at })).catch(() => id).then((now) => {
-      if (s.exited || s.disposed || this.sent !== sent || this.lastSessionId !== id || now === id) return;
+    Promise.resolve().then(() => followSessionId({ paths: this.paths, cwd: this.spec.claude.cwd, id: id || '', row, seenAt: sent.at, bareAt: this.bare.at, last })).catch(() => null).then((now) => {
+      if (s.exited || s.disposed || this.sent !== sent || this.lastSessionId !== id || !now) return;
+      if (now === id) {                                                                  // it was gone back to; what is new may only not be written down yet
+        if (last) { this.bare.at = 0; if (this.bare.fresh) { this.bare.fresh = false; this._publish(); } }
+        return;
+      }
       sent.looks = FOLLOW_LOOKS;
+      Object.assign(this.bare, { at: 0, fresh: false });
       this.lastSessionId = now;
       this.log.info('discovery.moved', { from: id, to: now });
       this._publish();

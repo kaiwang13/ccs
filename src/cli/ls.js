@@ -174,6 +174,7 @@ function sessionRow({ id, rec, live, status, nowMs = Date.now() }) {
     cwd: intent ? intent.cwd : null, desired: intent ? intent.desired : null,
     agent: (intent && intent.agent) || DEFAULT_AGENT,
     sessionId: (state && state.lastSessionId) || null,
+    fresh: !!(status && status.claude && status.claude.fresh),                             // it is in another by now, with nothing in it and no id
     ageMs: since ? nowMs - Date.parse(since) : null, lastDetachedAt, detachedMs: lastDetachedAt ? Math.max(0, nowMs - Date.parse(lastDetachedAt)) : null,
     createdAt: (intent && intent.createdAt) || null, blocked, warnings: (status && status.warnings) || (state && state.warnings) || [],
   };

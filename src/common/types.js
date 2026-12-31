@@ -10,6 +10,7 @@
  *             resolveBin: Function, buildLaunch: Function, writeSettingsFile: Function,
  *             observe: Function, preflight: Function, doctorChecks: Function,
  *             discoverSessionId: Function, extraArgsAllow: Function, findResumeSession: Function,
- *             sentOn?: (screen: string) => string, followSessionId?: (a: {paths: any, cwd: string, id: string, row: string, seenAt: number}) => Promise<string>,
+ *             sentOn?: (screen: string) => string, isBare?: (screen: string) => boolean,
+ *             followSessionId?: (a: {paths: any, cwd: string, id: string, row: string, seenAt: number, bareAt?: number, last?: boolean}) => Promise<string|null>,
  *             matchSetup?: (screen: string) => 'login'|'trust'|null}} Agent */
 module.exports = {};

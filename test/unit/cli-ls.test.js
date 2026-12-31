@@ -60,6 +60,8 @@ test('sessionRow prefers live STATUS data and falls back to state.json', () => {
   assert.equal(live.text, 'idle');
   assert.equal(live.clients, 2);
   assert.equal(live.ageMs, 3600e3);
+  assert.equal(live.fresh, false);
+  assert.equal(sessionRow({ id: 'aaaa1111', rec, live: true, status: { lifecycle: 'RUNNING', claude: { sessionId: 's', fresh: true } } }).fresh, true, 'nothing was said yet in the conversation it is in now');
   const down = sessionRow({ id: 'aaaa1111', rec, live: false, status: null });
   assert.equal(down.source, 'state');
   assert.equal(down.text, 'down (no session daemon) · ccs a orig');

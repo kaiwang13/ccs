@@ -17,6 +17,8 @@ const MOST = 8;
 const WHOLE = 30;
 /** By how much a clock in a file may be behind the moment its message was seen. */
 const LAG_MS = 15000;
+/** And how long before it was seen empty a conversation may have been begun. */
+const BEGUN_MS = 5000;
 
 const plain = (/** @type {string} */ s) => s.replace(/\s+/g, ' ').trim();
 
@@ -26,11 +28,21 @@ function sentOn(screen) {
   return rows.length > 1 ? rows[rows.length - 2] : '';
 }
 
+/** Whether nothing was said yet in the conversation on the screen: below Codex's name, which it begins with, is its input alone. @param {string} screen */
+function isBare(screen) {
+  const rows = screen.split('\n');
+  const top = rows.findLastIndex((l) => /^\s*>_ OpenAI Codex\b/.test(l));
+  return top >= 0 && rows.slice(top).filter((l) => /^\s?›\s/.test(l)).length === 1;
+}
+
 /** Whether a message is the one that begins with this row. @param {string} text @param {string} row */
 function begins(text, row) {
   const first = plain(text.trim().split('\n')[0]);
   return !!row && (first === row || (row.length >= WHOLE && first.startsWith(row)));
 }
+
+/** When a conversation was begun (ms), which its id begins with; 0 for an id of another kind. @param {string} id */
+const bornAt = (id) => (/^[0-9a-f]{8}-[0-9a-f]{4}-7/i.test(id) ? parseInt(id.slice(0, 8) + id.slice(9, 13), 16) : 0);
 
 /** @param {string} file @returns {{text: string, at: number}|null} */
 function lastPrompt(file) {
@@ -67,15 +79,23 @@ function lastPrompts(paths, { cwd, id }) {
 }
 
 /**
- * The conversation the session is in now. It is another than `id` only when the message is not the last of `id`, and is the last of
- * exactly one other, sent no earlier than it came on the screen: a wrong one would be what a restart goes on with.
- * @param {Last[]} all @param {{id: string, row: string, seenAt: number}} a @returns {string}
+ * The conversation the session is in now, null when that is not sure. It is another than `id` only when the message is not the last of
+ * `id`, and is the last of exactly one other, sent no earlier than it came on the screen: a wrong one would be what a restart goes on
+ * with. Once a conversation with nothing in it was on the screen, at `bareAt`, what `id` was sent before that says nothing: the same
+ * words may well be the first of the next. That one was begun then; an older one, which may be another session's in the same folder, is
+ * it only when none such has turned up by the `last` time this is asked. `id` is '' when none is known yet.
+ * @param {Last[]} all @param {{id: string, row: string, seenAt: number, bareAt?: number, last?: boolean}} a @returns {string|null}
  */
-function whichThread(all, { id, row, seenAt }) {
+function whichThread(all, { id, row, seenAt, bareAt = 0, last = false }) {
   const now = all.find((t) => t.id === id);
-  if (!now || begins(now.text, row)) return id;
-  const others = all.filter((t) => t.id !== id && t.at >= seenAt - LAG_MS && begins(t.text, row));
-  return others.length === 1 ? others[0].id : id;
+  if (!now && !bareAt) return null;
+  const own = !!now && begins(now.text, row);
+  if (own && now.at >= bareAt) return id;
+  const others = all.filter((t) => t.id !== id && t.at >= Math.max(seenAt - LAG_MS, bareAt) && begins(t.text, row));
+  const begun = bareAt ? others.filter((t) => bornAt(t.id) >= bareAt - BEGUN_MS) : [];
+  if (begun.length === 1) return begun[0].id;
+  if (others.length === 1 && (!bareAt || last)) return others[0].id;
+  return own ? id : null;                               // it may have been gone back to
 }
 
-module.exports = { sentOn, begins, lastPrompts, whichThread };
+module.exports = { sentOn, isBare, begins, lastPrompts, whichThread };

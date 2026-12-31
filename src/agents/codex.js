@@ -126,11 +126,13 @@ module.exports = {
   },
   /** What says on its screen which conversation it is in, '' when nothing does. */
   sentOn: (screen) => require('../codex/which.js').sentOn(screen),
-  /** The conversation it is in, once that has been on its screen since `seenAt`: `id` still, unless it is surely another.
-   *  @param {{paths: any, cwd: string, id: string, row: string, seenAt: number}} a */
-  followSessionId: async ({ paths, cwd, id, row, seenAt }) => {
+  /** Whether its screen has a conversation with nothing in it yet, as after /clear. */
+  isBare: (screen) => require('../codex/which.js').isBare(screen),
+  /** The conversation it is in, once that has been on its screen since `seenAt`: null when that is not sure. `bareAt`: when one with nothing in it was there;
+   *  `last`: it is not asked again. @param {{paths: any, cwd: string, id: string, row: string, seenAt: number, bareAt?: number, last?: boolean}} a */
+  followSessionId: async ({ paths, cwd, id, row, seenAt, bareAt, last }) => {
     const all = await runNfsOp({ kind: 'lastPrompts', args: [{ codexStateDb: paths.codexStateDb }, { cwd, id }] }, DISCOVERY_TIMEOUT_MS);
-    return require('../codex/which.js').whichThread(all, { id, row, seenAt });
+    return require('../codex/which.js').whichThread(all, { id, row, seenAt, bareAt, last });
   },
   /** Whether a --resume id names a real Codex thread: looked up directly in Codex's own thread
    *  database. threads.js degrades to null on any surprise (missing db, drifted schema), so a

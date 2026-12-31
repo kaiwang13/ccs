@@ -134,7 +134,8 @@ async function turns(session, { last = 50, env = process.env } = {}) {
  * 'idle', 'running' (an agent that does not say what it does), 'starting', 'trouble' (`text` says what to do) and 'stopped'.
  * @typedef {{id: string, name: string, agent: string, sock: string, cwd: string|null, live: boolean, state: string,
  *            text: string, question: boolean, attached: number, usedAtMs: number, sessionId: string|null, ended: boolean,
- *            setup: boolean}} Session `ended`: `start` starts it again; `setup`: it shows a setup screen, which takes a terminal
+ *            setup: boolean}} Session `ended`: `start` starts it again; `setup`: it shows a setup screen, which takes a terminal;
+ *            `sessionId` is null while nothing was said in the conversation it is in
  */
 
 const STARTING = new Set(['PREFLIGHT', 'STARTING', 'STARTING_SLOW', 'RECOVERING', 'BACKOFF']);
@@ -150,10 +151,12 @@ function sessionOf(row, paths) {
     state = row.needsYou ? 'needs' : row.status === 'busy' ? 'working' : row.status === 'idle' ? 'idle' : 'running';
   }
   const ended = !row.live || row.lifecycle === 'EXITED' || ENDED_BADLY.has(row.lifecycle);
+  const fresh = row.fresh && !ended;
+  if (fresh && state === 'running') state = 'idle';
   return { id: row.id, name: row.name, agent: row.agent, sock: paths.ctlSock(row.id), cwd: row.cwd, live: row.live, state, ended,
     setup: row.lifecycle === 'SETUP_GATED',
     text: row.text, question: row.waitingFor === 'input needed', attached: row.clients,
-    usedAtMs: Date.parse(row.lastDetachedAt || row.createdAt || '') || 0, sessionId: row.sessionId };
+    usedAtMs: Date.parse(row.lastDetachedAt || row.createdAt || '') || 0, sessionId: fresh ? null : row.sessionId };
 }
 
 /** How long a turn that nothing is written of is still taken to go on: the agent may have been ended in the middle of it. */
@@ -192,7 +195,7 @@ async function look(session, { env = process.env } = {}) {
   const r = live ? await controlRequest(session.sock, 'STATUS', {}, { timeoutMs: 2000, label: 'addon' }).catch(() => null) : null;
   const status = r && r.ok ? r.data : null;
   const s = sessionOf(sessionRow({ id, rec, live, status }), paths);
-  return atWork(status && status.claude && status.claude.sessionId ? { ...s, sessionId: status.claude.sessionId } : s, env);
+  return atWork(status && status.claude && status.claude.sessionId && !status.claude.fresh ? { ...s, sessionId: status.claude.sessionId } : s, env);
 }
 
 /**

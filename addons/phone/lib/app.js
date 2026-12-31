@@ -533,12 +533,13 @@ class App {
   readTalk() {
     const o = this.open;
     if (!o || this.lent) return;
+    const before = o.conv.id;
     const { anew, events, files } = o.conv.read(o.s.sessionId);
     const first = !o.read;
     o.read = true;
     if (!first && !anew && !events.length && !files.length) return;
     if (anew) { o.talk.clear(); o.files.clear(); o.promptAt = 0; o.lastAt = 0; }
-    if (anew && !first && o.screen !== null) this.leaveScreen(o);   // another conversation has begun there
+    if (anew && !first && before && o.screen !== null) this.leaveScreen(o);   // another conversation has begun there
     this.keepPlace(o, () => o.talk.take(events));
     o.files.take(files, o.s.cwd);
     o.files.name(o.talk.named());
@@ -1244,7 +1245,7 @@ class App {
     this.begun(o);
   }
 
-  /** What was said stays to be read until there is something new to read. @param {Open} o */
+  /** What was said is gone from here once ccs has seen that it is gone from the agent's screen. @param {Open} o */
   begun(o) {
     Object.assign(o, { anew: false, up: 0 });
     o.talk.add('note', 'A new conversation begins with your next message');

@@ -12,7 +12,7 @@ const { closeNfsWorker } = require('../../src/common/nfsworker.js');
 const { runCcs } = require('../helpers/ccsenv.js');
 const { spawnInTerminal } = require('../helpers/ptyterm.js');
 const { startFakeOpenAI } = require('../helpers/fakeopenai.js');
-const { CCS, CODEX, setup, shows, tap, text } = require('../helpers/phone.js');
+const { CCS, CODEX, CODEX_TALKS, setup, shows, tap, text } = require('../helpers/phone.js');
 
 test.after(() => closeNfsWorker());
 
@@ -120,6 +120,35 @@ test('a Codex session: whether it works, what was changed, and its question answ
   await tap(phone, /Files 1/);
   await tap(phone, /a\.js/);
   await shows(phone, /1 \+ new/);
+});
+
+test('Codex cleared at the desk, again and again: the phone has the conversation that is on the desk, whatever is said in it', { timeout: 120000 }, async (t) => {
+  const { ctx, phone } = await setup(t);
+  const codex = path.join(ctx.home, 'codex');
+  fs.writeFileSync(codex, CODEX_TALKS, { mode: 0o755 });
+  ctx.env.CCS_CODEX_BIN = codex;
+  const desk = spawnInTerminal({ file: process.execPath, args: [CCS, 'new', 'cx', '--agent', 'codex'], env: ctx.env, cwd: ctx.work, cols: 120, rows: 40 });
+  t.after(() => desk.kill());
+  await shows(desk, /Ask Codex/);
+  const says = async (/** @type {string} */ line) => { desk.write(line); await shows(desk, new RegExp(`› ${line}$`, 'm')); desk.write('\r'); };
+  await says('hi');
+  await shows(desk, /REPLY 1/);
+  await tap(phone, / cx/);
+  await shows(phone, /REPLY 1/);
+  for (let n = 2; n < 5; n++) {
+    await says('/clear');
+    await shows(desk, /REPLY/, true);
+    await shows(phone, /Nothing has been said here yet/);
+    assert.doesNotMatch(await text(phone), /REPLY/);
+    await says('hi');                                            // the same words each time
+    await shows(phone, new RegExp(`REPLY ${n}`));
+    assert.doesNotMatch(await text(phone), new RegExp(`REPLY ${n - 1}`));
+  }
+  await says('/clear');
+  await shows(phone, /Nothing has been said here yet/);
+  phone.write('from the phone\r');
+  await shows(desk, /REPLY 5/);
+  await shows(phone, /REPLY 5/);
 });
 
 test('a connection that is lost goes on where it was, with what was written', { timeout: 90000 }, async (t) => {

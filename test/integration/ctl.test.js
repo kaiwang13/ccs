@@ -73,7 +73,7 @@ test('control role: STATUS, PEEK, UNSUPPORTED, STATE pushes; never counted by th
   const st = await k.request('STATUS');
   assert.equal(st.ok, true);
   assert.equal(st.data.lifecycle, e.s.session.lifecycle);
-  assert.deepEqual(Object.keys(st.data.claude).sort(), ['bridgeSessionId', 'name', 'pid', 'sessionId', 'status', 'waitingFor']);
+  assert.deepEqual(Object.keys(st.data.claude).sort(), ['bridgeSessionId', 'fresh', 'name', 'pid', 'sessionId', 'status', 'waitingFor']);
   assert.equal(st.data.claude.pid, e.s.session.child.pid);
   assert.equal(st.data.clients.length, 1);
   for (const key of ['id', 'label', 'cols', 'rows', 'phase', 'stalled']) assert.ok(key in st.data.clients[0], key);

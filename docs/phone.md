@@ -52,7 +52,7 @@ read further up the box gives way to one line, which says how much is new and le
   ccs looks whether that question is still there. Codex's answers have no keys: ccs moves its choice to yours with the arrows, sees that
   it got there, and only then confirms. A question that takes several answers or a typed one is answered on the agent's own screen.
 - A command that asks something, as Codex's `/new` and `/fork` ask where to go on, has its question here too, and **Go back** leaves it. After
-  `/new` or `/clear` what was said stays to be read until your next message, with which the new conversation begins.
+  `/new` or `/clear`, here or at a desk, the page is as empty as the agent's screen, and the new conversation begins with the next message.
 - To show the agent a picture, tap the paperclip above Termius's keyboard, or share the picture to Termius: Termius puts it in `/tmp` on the
   machine and its path in the box. Write what it is about after it, and send.
 - What Claude suggests to say next is in the empty box, in grey: **Use** puts it there, to be sent or changed first. When the agent suggests nothing

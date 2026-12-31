@@ -205,7 +205,7 @@ test('arriving at a session with a cooked terminal, the gate on it never comes d
   const gates = [];
   const session = { name: 's', lifecycle: 'RUNNING', exited: false, child: null, publish() {}, gate: (/** @type {string} */ name, /** @type {any} */ g) => gates.push([name, g.effect]) };
   const c = Object.create(AgentController.prototype);
-  Object.assign(c, { session, clock: createFakeClock(), gatesSet: { COOKED: 'left by the last controller' }, suspendNet: null, setupKind: null, screens: { suspendBanner: 'stopped' }, observed: null, lastSessionId: null, lastBridgeSessionId: null });
+  Object.assign(c, { session, clock: createFakeClock(), gatesSet: { COOKED: 'left by the last controller' }, suspendNet: null, setupKind: null, screens: { suspendBanner: 'stopped' }, observed: null, lastSessionId: null, lastBridgeSessionId: null, bare: { at: 0, scans: 0, fresh: false } });
   c.onHolder({ tty: { icanon: true, isig: true, echo: true, fgIsChild: true, fg: 1 } });
   c.suspendNet.dispose();
   assert.deepEqual(gates.filter(([, effect]) => effect === null), []);
@@ -231,7 +231,7 @@ test('the record goes on saying why the last program ended once the next is runn
   const { AgentController } = require('../../src/agents/controller');
   const c = Object.create(AgentController.prototype);
   const session = { name: 's', lifecycle: 'RUNNING', leave() {}, saveState() {}, notify() {}, respawn() {}, publish() {}, gate() {}, child: null };
-  Object.assign(c, { session, clock: createFakeClock(), stopping: false, attributed: 0, exitCause: null, t: { respawn: null }, gatesSet: {}, suspendNet: null, setupKind: null, observed: null, lastSessionId: null, lastBridgeSessionId: null,
+  Object.assign(c, { session, clock: createFakeClock(), stopping: false, attributed: 0, exitCause: null, t: { respawn: null }, gatesSet: {}, suspendNet: null, setupKind: null, observed: null, lastSessionId: null, lastBridgeSessionId: null, bare: { at: 0, scans: 0, fresh: false },
     config: { restart: { detectExitIntent: true, attributedExitDelayMs: 100 } }, onChildExit() {}, respawnArgv: () => ['x'] });
   const cause = () => c.persisted({ id: 'a', restarts: { lastExit: { code: 0, cause: 'unexpected' } } }).restarts.lastExit.cause;
   c.onExit({ code: 0, signal: null, lastLine: { client: 'c1', text: '/exit' } });
